@@ -89,6 +89,16 @@ git log -1 --oneline
 
 El `pull` corresponde a una copia limpia en `main`. Si el primer comando muestra cambios locales o una rama diferente, inspeccionarlos primero. Si ambas PCs avanzaron por separado, conservar los cambios de ambas y resolver la divergencia antes de continuar. Leer el relevo vigente y abrir el archivo indicado en «Primer paso concreto».
 
+En las siguientes sesiones, ejecutar estos comandos dentro del clon. Si `git status -sb` indica otra rama o archivos modificados, revisar y conservar ese trabajo antes de actualizar. Con la rama `main` limpia:
+
+```sh
+git status -sb
+git pull --ff-only origin main
+git log -1 --oneline
+```
+
+Abrir el README después del pull para consultar el relevo recién descargado.
+
 **Al terminar cada bloque de trabajo**, incluso si un hito quedó a medias:
 
 1. Actualizar el relevo al inicio de este README con fecha, avance, archivos relevantes, comando de prueba y resultado, pendientes, bloqueos y **una acción concreta para retomar**. Actualizar los comandos de instalación si cambian dependencias.
