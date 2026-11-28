@@ -6,16 +6,43 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 27 de noviembre de 2026 |
 |---|---|
-| Etapa | Plan inicial. La implementación comienza en el hito 1. |
-| Terminado | Se definieron la pregunta del experimento, el modelo, el alcance 3D y la forma de trabajar desde dos PCs. |
-| Disponible | Este README y las instrucciones de continuidad en [AGENTS.md](AGENTS.md). |
-| Cómo comprobar este punto | Tras sincronizar, ejecutar `git log -1 --oneline` y `git status -sb`. El primer comando identifica la revisión y el segundo muestra si quedan cambios locales. |
-| Pruebas | Esta entrega contiene documentación. Todavía no hay aplicación ni pruebas ejecutables. |
-| Pendiente inmediato | Crear el motor mínimo en Python del hito 1, con semilla reproducible y salida por vuelta. |
-| Primer paso concreto | Desde la raíz, crear `backend/pitwall/simulacion.py` con una función que reciba configuración, estrategia y semilla. Ejecutar una carrera corta, guardar el comando en este README y comprobar que repetirlo reproduce los eventos. |
-| Bloqueos conocidos | Ninguno para empezar el motor. La fecha de entrega y los datos para calibración siguen por definir. |
+| Etapa | **Hito 1 terminado. El siguiente bloque es el hito 2, experimento Monte Carlo.** |
+| Disponible | [Motor de carrera](backend/pitwall/simulacion.py), [consola](backend/pitwall/__main__.py) y [pruebas](backend/tests/test_simulacion.py). El motor devuelve un registro por vuelta y acepta una estrategia fija. |
+| Cómo comprobar este punto | Tras sincronizar un clon limpio con `git pull --ff-only origin main`, seguir [Ejecutar y probar](#ejecutar-y-probar). La carrera de ejemplo termina en **747.803 s**. |
+| Pruebas | 9 pruebas aprobadas. Se verificaron semilla, pista, Poisson, desgaste, neutralización, contabilidad de sectores y pits, datos inválidos y comparabilidad entre estrategias. |
+| Primer paso concreto | En `backend/pitwall/simulacion.py`, separar la transición de una vuelta para poder guardar el estado **al inicio** de la vuelta 18 (antes de decidir). Incluir vuelta, pista observada, compuesto, edad, tiempo acumulado y paradas previas. Comprobar que reanudar con las mismas muestras reconstruye la carrera de referencia. |
+| Después | Desde ese mismo estado, sortear futuros independientes entre repeticiones y compartidos dentro de cada par. Comparar parar al final de la 18 o de la 20. Usar como primer control dos estrategias idénticas: la diferencia debe ser cero en cada par. |
+| Bloqueos conocidos | Ninguno para el hito 2. Los parámetros de esta versión son didácticos. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
+
+## Ejecutar y probar
+
+Desde la raíz del clon, en PowerShell de Windows, crear un entorno local en cada PC. Versión de referencia para repetir la demostración: Python 3.14 y NumPy 2.4.6.
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\.venv\Scripts\python.exe -m backend.pitwall --vueltas 8 --semilla 42 --parada 3:intermedio
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+```
+
+En la carrera de ejemplo, la pista pasa de seca a húmeda y luego a mojada. El auto completa la vuelta 3 con neumáticos de seco y carga **20.162 s** por parar. Empieza la vuelta 4 con intermedios de edad cero. El reloj final marca **747.803 s**. Para añadir otra parada, repetir `--parada` con su vuelta y compuesto. Se puede dejar la estrategia sin paradas omitiendo esa opción. Usar `--help` para ver los controles de pista, compuesto y tasa de incidentes.
+
+La función `simular_carrera(config, estrategia, semilla)` permite usar el motor desde Python. La estrategia es un diccionario como `{3: Compuesto.INTERMEDIO}`. Cada objeto `Vuelta` contiene las condiciones observadas, tiempos de los tres sectores, incidentes por gravedad, tránsito y servicio en pits, compuesto montado al final y tiempo acumulado. La prueba de Poisson suma los incidentes de 200 carreras de 30 vueltas con λ = 0.4 y contrasta el total con su esperanza de 2,400.
+
+### Parámetros del motor inicial
+
+Son valores de un circuito ficticio elegidos para que se aprecie el efecto de decidir cuándo parar. Las probabilidades y los tiempos se pueden consultar en [el código del modelo](backend/pitwall/simulacion.py).
+
+| Magnitud | Valor y función en el modelo |
+|---|---|
+| Pista | Orden de filas y columnas: seca, húmeda, mojada. Filas: (0.85, 0.14, 0.01), (0.20, 0.60, 0.20), (0.03, 0.22, 0.75). Favorecen que la pista conserve su condición una vuelta más. |
+| Sectores | Bases de 27, 32 y 29 s. En cada sector se suma ruido uniforme de −0.35 a +0.35 s para representar variaciones del ritmo. |
+| Neumáticos | Penalización por vuelta en pista seca/húmeda/mojada: seco = 0/3/9 s, intermedio = 2.4/0/2 s. Cada vuelta previa del juego añade 0.12 s con seco y 0.18 s con intermedio. El costo se reparte entre los tres sectores. |
+| Incidentes | Por defecto, Poisson con λ = 0.15 incidentes/vuelta. Cada incidente es grave con probabilidad 0.25. Un leve suma 1.2 s. Uno o más graves neutralizan esa vuelta y suman 12 s una sola vez. |
+| Paradas | Tránsito de 18 s en carrera normal y 10 s bajo neutralización, más servicio triangular con mínimo 2.0, moda 2.6 y máximo 4.5 s. La reducción representa la menor pérdida relativa al parar. |
+| Reproducción | NumPy deriva cinco secuencias de la semilla: pista, conteo de incidentes, gravedad, ritmo y servicio. Una parada adicional no cambia el entorno ni el ritmo sorteado de las vueltas restantes. |
 
 ## Qué se demostrará en clase
 
@@ -53,7 +80,7 @@ El informe mostrará la diferencia emparejada **Δ = tiempo A − tiempo B** en 
 
 Una consulta que justifica el grafo es **«¿Qué compuesto disponible es compatible con la condición observada y cuál lleva el auto?»**. Al seleccionar la vuelta, la interfaz puede mostrar el camino desde el auto hasta el compuesto y la condición. El resultado Monte Carlo agrega la diferencia de tiempo estimada entre parar y seguir. Esto permite distinguir la explicación sobre compatibilidad de la evidencia estadística sobre rendimiento.
 
-La estructura prevista es `backend/` para motor, API y pruebas, `web/` para Next.js, `assets/blender/` para los originales y `web/public/models/` para los modelos exportados. Se crearán estas carpetas al implementar cada pieza. La instalación y los comandos para ejecutar el proyecto en ambas PCs se añadirán conforme se verifiquen.
+El motor y sus pruebas están en `backend/`. Las siguientes etapas incorporarán la API en ese directorio, `web/` para Next.js, `assets/blender/` para los originales y `web/public/models/` para los modelos exportados.
 
 ## Plan por entregables
 
@@ -88,16 +115,6 @@ git log -1 --oneline
 ```
 
 El `pull` corresponde a una copia limpia en `main`. Si el primer comando muestra cambios locales o una rama diferente, inspeccionarlos primero. Si ambas PCs avanzaron por separado, conservar los cambios de ambas y resolver la divergencia antes de continuar. Leer el relevo vigente y abrir el archivo indicado en «Primer paso concreto».
-
-En las siguientes sesiones, ejecutar estos comandos dentro del clon. Si `git status -sb` indica otra rama o archivos modificados, revisar y conservar ese trabajo antes de actualizar. Con la rama `main` limpia:
-
-```sh
-git status -sb
-git pull --ff-only origin main
-git log -1 --oneline
-```
-
-Abrir el README después del pull para consultar el relevo recién descargado.
 
 **Al terminar cada bloque de trabajo**, incluso si un hito quedó a medias:
 
