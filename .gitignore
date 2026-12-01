@@ -2,3 +2,10 @@
 /corridas/
 __pycache__/
 *.py[cod]
+/web/node_modules/
+/web/.next/
+/web/next-env.d.ts
+/web/test-results/
+/web/playwright-report/
+/web/*.tsbuildinfo
+/web/.env.local

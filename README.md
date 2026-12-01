@@ -6,15 +6,64 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 30 de noviembre de 2026 |
 |---|---|
-| Etapa | **Hitos 1 y 2 terminados. Sigue el hito 3, muro de boxes web.** |
-| Disponible | [Motor por vueltas](backend/pitwall/simulacion.py), [guardado y reanudación](backend/pitwall/estado.py), [experimento Monte Carlo](backend/pitwall/montecarlo.py) y [estado de la vuelta 18](ejemplos/estado_v18.json). |
-| Cómo comprobar este punto | Actualizar el clon limpio con `git pull --ff-only origin main`, instalar `backend/requirements.txt` y ejecutar [el experimento](#reproducir-el-experimento-de-la-vuelta-18). Se esperan 4,069 victorias para la 18 y 931 para la 20. |
-| Pruebas | 17 pruebas aprobadas con `python -m unittest discover -s backend/tests -v` desde el entorno del proyecto. Cubren el hito 1, el corte antes de decidir, reanudación exacta, diferencias emparejadas y reproducción del archivo de resultados. |
-| Primer paso en la otra PC | Crear `backend/pitwall/api.py` con FastAPI. Exponer el estado observable y un endpoint de comparación que use `leer_punto`, `comparar` y `resumir`. Probar por HTTP que el caso 18/20 devuelve los mismos conteos y la misma media que [el resumen de referencia](ejemplos/montecarlo_v18_v20/resumen.json). |
-| Después | Conectar una pantalla en Next.js que permita avanzar la carrera, decidir la parada y consultar los resultados. La API puede reutilizar `avanzar_vuelta` para registrar la decisión antes de revelar el resultado de la vuelta. |
-| Bloqueos conocidos | Ninguno para comenzar el hito 3. Las conclusiones corresponden al circuito y a los parámetros didácticos del proyecto. |
+| Etapa | **Hito 3 terminado. Sigue el hito 4, circuito y monoplaza en 3D.** |
+| Disponible | [API FastAPI](backend/pitwall/api.py), [muro de boxes en Next.js](web/app/page.tsx) y [pruebas HTTP y de navegador](web/tests/muro.spec.ts). Se puede abrir la referencia de la vuelta 18, configurar una carrera desde la salida, parar, avanzar y comparar estrategias desde el estado actual. |
+| Cómo comprobar este punto | En un clon limpio, ejecutar `git pull --ff-only origin main` y seguir [Arrancar el muro de boxes](#arrancar-el-muro-de-boxes). Pulsar **Comparar paradas** con los valores iniciales: 18 frente a 20, 5,000 futuros y semilla 2026. |
+| Pruebas | 17 pruebas de Python y 4 de integración aprobadas, además de la compilación de producción de Next.js. FastAPI y el navegador reprodujeron el [resumen completo del hito 2](ejemplos/montecarlo_v18_v20/resumen.json). Se verificaron también una parada frente al motor de consola, la recarga y la llegada a meta en pantalla móvil. |
+| Primer paso en la otra PC | Crear en Blender un circuito de prueba con tres sectores y un carril de pits, guardar el original en `assets/blender/` y exportar el primer GLB a `web/public/models/`. Usar nombres estables para los tres tramos y la bifurcación de pits. |
+| Primera integración 3D | Mostrar una vuelta ya completada del `historial`. Recorrer los tres sectores con las duraciones de `sectores_s` y tomar el carril de pits cuando `monta_al_final` tenga valor. Verificar que su reproducción dura `tiempo_s` a velocidad 1×, incluidos tránsito y servicio, y que cambiar la velocidad sólo altera la animación. |
+| Bloqueos conocidos | Ninguno para comenzar el hito 4. Los tiempos y probabilidades corresponden al modelo didáctico. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
+
+## Arrancar el muro de boxes
+
+Entorno comprobado en Windows con Python 3.14, Node.js 24 y npm 11. Desde la raíz del clon, instalar las dependencias la primera vez en esa PC. Si ya existe `.venv`, comenzar en el segundo comando para añadir FastAPI y Uvicorn.
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm.cmd --prefix web ci
+```
+
+Abrir dos terminales en la raíz del repositorio y mantener ambas en marcha. En la primera, iniciar el motor HTTP.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.pitwall.api:app --host 127.0.0.1 --port 8000
+```
+
+En la segunda, iniciar la interfaz.
+
+```powershell
+npm.cmd --prefix web run dev -- --hostname 127.0.0.1 --port 3000
+```
+
+Abrir el [muro local](http://127.0.0.1:3000). Una pestaña nueva carga la vuelta 18 de referencia. **Comparar paradas** evalúa ambas opciones antes de tomar la decisión. **Entrar a pits** registra la orden al final de la vuelta y **Seguir en pista** avanza con el mismo juego. La pestaña conserva la carrera al recargar. **Configurar carrera** permite empezar desde la salida o volver al caso de referencia.
+
+La [documentación interactiva de FastAPI](http://127.0.0.1:8000/docs) muestra los esquemas y permite enviar peticiones. El navegador llama a Next.js en su propio origen. Next.js reenvía la petición a Python. Si se cambia el puerto del motor, definir `PITWALL_API_URL` en la terminal de Next.js antes de iniciarlo.
+
+| Petición HTTP | Respuesta |
+|---|---|
+| `GET /api/referencia` | Estado observado al abrir la vuelta 18 y registros de las primeras 17 vueltas. |
+| `POST /api/carreras` | Telemetría reconstruida a partir de los parámetros, la semilla y las decisiones confirmadas. Con decisiones vacías devuelve la salida. |
+| `POST /api/vueltas` | Recibe `carrera` y `montar` (nulo, seco o intermedio). Devuelve el registro de la vuelta completada y el siguiente estado. En meta, `estado` vale nulo y el historial contiene el tiempo final. |
+| `POST /api/comparaciones` | Recibe `carrera`, `parada_a`, `parada_b`, `repeticiones` y `semilla_mc`. Devuelve tiempos medios, diferencia A − B, intervalo para la media, conteos y proporciones. |
+
+Repetir una petición de avance con el mismo cuerpo reproduce la misma vuelta. Para avanzar otra, enviar la `carrera` que devolvió el paso anterior.
+
+### Verificar la conexión de extremo a extremo
+
+Desde la raíz, con las dependencias instaladas, ejecutar:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+cd web
+npx.cmd playwright install chromium
+npm.cmd run build
+npm.cmd run test:e2e
+```
+
+Las pruebas de integración arrancan sus propios servidores de producción en los puertos 8103 y 3103 y los cierran al terminar. Comparan todos los campos del JSON de referencia tanto por HTTP directo como a través del navegador. Con las dos paradas iguales comprueban que todas las repeticiones empatan.
 
 ## Ejecutar y probar
 
@@ -103,7 +152,7 @@ El informe mostrará la diferencia emparejada **Δ = tiempo A − tiempo B** en 
 
 Una consulta que justifica el grafo es **«¿Qué compuesto disponible es compatible con la condición observada y cuál lleva el auto?»**. Al seleccionar la vuelta, la interfaz puede mostrar el camino desde el auto hasta el compuesto y la condición. El resultado Monte Carlo agrega la diferencia de tiempo estimada entre parar y seguir. Esto permite distinguir la explicación sobre compatibilidad de la evidencia estadística sobre rendimiento.
 
-El motor y sus pruebas están en `backend/`. Las siguientes etapas incorporarán la API en ese directorio, `web/` para Next.js, `assets/blender/` para los originales y `web/public/models/` para los modelos exportados.
+El motor, la API y las pruebas de Python están en `backend/`. La interfaz y sus pruebas de integración están en `web/`. El hito 4 incorporará los originales en `assets/blender/` y sus modelos exportados en `web/public/models/`.
 
 ## Plan por entregables
 
