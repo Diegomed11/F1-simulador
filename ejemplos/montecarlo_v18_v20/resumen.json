@@ -1,0 +1,68 @@
+{
+  "punto": {
+    "modelo": "pitwall-2.0",
+    "configuracion": {
+      "vueltas": 30,
+      "tasa_incidentes": 0.15,
+      "pista_inicial": "seca",
+      "compuesto_inicial": "seco",
+      "matriz": [
+        [
+          0.85,
+          0.14,
+          0.01
+        ],
+        [
+          0.2,
+          0.6,
+          0.2
+        ],
+        [
+          0.03,
+          0.22,
+          0.75
+        ]
+      ]
+    },
+    "semilla_carrera": 42,
+    "paradas_anteriores": [],
+    "estado": {
+      "vuelta": 18,
+      "pista": "humeda",
+      "compuesto": "seco",
+      "edad": 17,
+      "acumulado_s": 1590.284,
+      "paradas_previas": 0
+    }
+  },
+  "experimento": {
+    "parada_a": 18,
+    "parada_b": 20,
+    "compuesto": "intermedio",
+    "repeticiones": 5000,
+    "semilla_mc": 2026
+  },
+  "entorno": {
+    "python": "3.14.0",
+    "numpy": "2.4.6"
+  },
+  "resumen": {
+    "tiempo_medio_a_s": 2797.1027298,
+    "tiempo_medio_b_s": 2802.841728,
+    "delta_medio_s": -5.7389982,
+    "ic95_media_s": [
+      -5.915747191556272,
+      -5.5622492084437285
+    ],
+    "conteos": {
+      "gana_a": 4069,
+      "gana_b": 931,
+      "empate": 0
+    },
+    "proporciones": {
+      "gana_a": 0.8138,
+      "gana_b": 0.1862,
+      "empate": 0.0
+    }
+  }
+}

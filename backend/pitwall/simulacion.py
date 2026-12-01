@@ -81,55 +81,102 @@ class Vuelta:
         return self.graves > 0
 
 
+@dataclass(frozen=True)
+class EstadoCarrera:
+    """Información observable antes de decidir en la vuelta indicada."""
+    vuelta: int
+    pista: Pista
+    compuesto: Compuesto
+    edad: int
+    acumulado_s: float
+    paradas_previas: int
+
+    @classmethod
+    def salida(cls, config: Configuracion):
+        return cls(1, config.pista_inicial, config.compuesto_inicial, 0, 0.0, 0)
+
+
+@dataclass(frozen=True)
+class MuestraVuelta:
+    leves: int
+    graves: int
+    variaciones: tuple[float, ...]
+    pista_siguiente: Pista
+
+
+@dataclass(frozen=True)
+class Escenario:
+    vueltas: tuple[MuestraVuelta, ...]
+    servicios_s: tuple[float, ...]  # Por orden de parada, independiente de la vuelta.
+
+
+def generar_escenario(config: Configuracion, pista: Pista, longitud: int,
+                      semilla: int | np.random.SeedSequence) -> Escenario:
+    if isinstance(semilla, np.random.SeedSequence):
+        raiz = semilla
+    elif type(semilla) is int and semilla >= 0:
+        raiz = np.random.SeedSequence(semilla)
+    else:
+        raise ValueError("La semilla debe ser un entero no negativo.")
+    clima, incidentes, gravedad, ritmo, pits = (np.random.default_rng(h) for h in raiz.spawn(5))
+    muestras = []
+    for _ in range(longitud):
+        cantidad = int(incidentes.poisson(config.tasa_incidentes))
+        graves = int(gravedad.binomial(cantidad, PROB_GRAVE))
+        ruido = tuple(float(x) for x in ritmo.uniform(-0.35, 0.35, len(SECTORES_BASE_S)))
+        fila = config.matriz[PISTAS.index(pista)]
+        pista = PISTAS[clima.choice(len(PISTAS), p=fila)]
+        muestras.append(MuestraVuelta(cantidad - graves, graves, ruido, pista))
+    servicios = tuple(round(float(s), 3) for s in pits.triangular(2.0, 2.6, 4.5, longitud))
+    return Escenario(tuple(muestras), servicios)
+
+
+def avanzar_vuelta(estado: EstadoCarrera, muestra: MuestraVuelta,
+                   nuevo: Compuesto | None, servicio_s: float) -> tuple[EstadoCarrera, Vuelta]:
+    perdida = PENALIZACION_S[estado.compuesto][estado.pista] + DESGASTE_S[estado.compuesto] * estado.edad
+    perdida += 1.2 * muestra.leves + (12.0 if muestra.graves else 0.0)
+    sectores = tuple(
+        round(base + perdida / len(SECTORES_BASE_S) + ruido, 3)
+        for base, ruido in zip(SECTORES_BASE_S, muestra.variaciones, strict=True)
+    )
+    transito = 0.0
+    if nuevo is not None:
+        transito = TRANSITO_NEUTRALIZADO_S if muestra.graves else TRANSITO_PITS_S
+    tiempo = round(sum(sectores) + transito + servicio_s, 3)
+    acumulado = round(estado.acumulado_s + tiempo, 3)
+    registro = Vuelta(
+        numero=estado.vuelta, pista=estado.pista, compuesto=estado.compuesto, edad=estado.edad,
+        leves=muestra.leves, graves=muestra.graves, sectores_s=sectores, monta_al_final=nuevo,
+        transito_s=transito, servicio_s=servicio_s, tiempo_s=tiempo, acumulado_s=acumulado,
+    )
+    siguiente = EstadoCarrera(
+        estado.vuelta + 1, muestra.pista_siguiente, nuevo or estado.compuesto,
+        0 if nuevo else estado.edad + 1, acumulado, estado.paradas_previas + int(nuevo is not None),
+    )
+    return siguiente, registro
+
+
+def simular_tramo(estado: EstadoCarrera, escenario: Escenario,
+                  estrategia: Mapping[int, Compuesto]) -> tuple[EstadoCarrera, list[Vuelta]]:
+    fin = estado.vuelta + len(escenario.vueltas)
+    for numero, nuevo in estrategia.items():
+        if type(numero) is not int or not estado.vuelta <= numero < fin:
+            raise ValueError(f"Parada fuera del rango de vueltas: {numero}.")
+        if not isinstance(nuevo, Compuesto):
+            raise ValueError(f"Compuesto desconocido en la parada de la vuelta {numero}.")
+    servicios = iter(escenario.servicios_s)
+    historial = []
+    for muestra in escenario.vueltas:
+        nuevo = estrategia.get(estado.vuelta)
+        estado, registro = avanzar_vuelta(estado, muestra, nuevo, next(servicios) if nuevo else 0.0)
+        historial.append(registro)
+    return estado, historial
+
+
 def simular_carrera(
     config: Configuracion, estrategia: Mapping[int, Compuesto], semilla: int
 ) -> list[Vuelta]:
     """Corre una estrategia fija. Cada entrada indica qué montar al final de esa vuelta."""
-    if type(semilla) is not int or semilla < 0:
-        raise ValueError("La semilla debe ser un entero no negativo.")
-    for numero, nuevo in estrategia.items():
-        if type(numero) is not int or not 1 <= numero <= config.vueltas:
-            raise ValueError(f"Parada fuera del rango de vueltas: {numero}.")
-        if not isinstance(nuevo, Compuesto):
-            raise ValueError(f"Compuesto desconocido en la parada de la vuelta {numero}.")
-
-    # El primer servicio usa la primera muestra de pits aunque se aplace varias vueltas.
-    # Los sorteos de una estrategia no desplazan el clima, los incidentes ni el ritmo.
-    clima, incidentes, gravedad, ritmo, pits = (
-        np.random.default_rng(hija) for hija in np.random.SeedSequence(semilla).spawn(5)
-    )
-    pista, compuesto = config.pista_inicial, config.compuesto_inicial
-    edad = 0
-    acumulado = 0.0
-    historial = []
-    for numero in range(1, config.vueltas + 1):
-        nuevo = estrategia.get(numero)
-        cantidad = int(incidentes.poisson(config.tasa_incidentes))
-        graves = int(gravedad.binomial(cantidad, PROB_GRAVE))
-        leves = cantidad - graves
-        perdida = PENALIZACION_S[compuesto][pista] + DESGASTE_S[compuesto] * edad
-        perdida += 1.2 * leves + (12.0 if graves else 0.0)
-        variaciones = ritmo.uniform(-0.35, 0.35, len(SECTORES_BASE_S))
-        sectores = tuple(
-            round(base + perdida / len(SECTORES_BASE_S) + float(ruido), 3)
-            for base, ruido in zip(SECTORES_BASE_S, variaciones)
-        )
-        transito = servicio = 0.0
-        if nuevo is not None:
-            transito = TRANSITO_NEUTRALIZADO_S if graves else TRANSITO_PITS_S
-            servicio = round(float(pits.triangular(2.0, 2.6, 4.5)), 3)
-        tiempo = round(sum(sectores) + transito + servicio, 3)
-        acumulado = round(acumulado + tiempo, 3)
-        historial.append(Vuelta(
-            numero=numero, pista=pista, compuesto=compuesto, edad=edad,
-            leves=leves, graves=graves, sectores_s=sectores, monta_al_final=nuevo,
-            transito_s=transito, servicio_s=servicio, tiempo_s=tiempo, acumulado_s=acumulado,
-        ))
-        if nuevo is not None:
-            compuesto, edad = nuevo, 0
-        else:
-            edad += 1
-        if numero < config.vueltas:
-            fila = config.matriz[PISTAS.index(pista)]
-            pista = PISTAS[clima.choice(len(PISTAS), p=fila)]
-    return historial
+    inicial = EstadoCarrera.salida(config)
+    escenario = generar_escenario(config, inicial.pista, config.vueltas, semilla)
+    return simular_tramo(inicial, escenario, estrategia)[1]

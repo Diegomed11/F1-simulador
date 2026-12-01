@@ -1,0 +1,36 @@
+{
+  "modelo": "pitwall-2.0",
+  "configuracion": {
+    "vueltas": 30,
+    "tasa_incidentes": 0.15,
+    "pista_inicial": "seca",
+    "compuesto_inicial": "seco",
+    "matriz": [
+      [
+        0.85,
+        0.14,
+        0.01
+      ],
+      [
+        0.2,
+        0.6,
+        0.2
+      ],
+      [
+        0.03,
+        0.22,
+        0.75
+      ]
+    ]
+  },
+  "semilla_carrera": 42,
+  "paradas_anteriores": [],
+  "estado": {
+    "vuelta": 18,
+    "pista": "humeda",
+    "compuesto": "seco",
+    "edad": 17,
+    "acumulado_s": 1590.284,
+    "paradas_previas": 0
+  }
+}

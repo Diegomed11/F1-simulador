@@ -4,15 +4,15 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 ## Relevo vigente entre PCs
 
-| Dato | Estado al 27 de noviembre de 2026 |
+| Dato | Estado al 30 de noviembre de 2026 |
 |---|---|
-| Etapa | **Hito 1 terminado. El siguiente bloque es el hito 2, experimento Monte Carlo.** |
-| Disponible | [Motor de carrera](backend/pitwall/simulacion.py), [consola](backend/pitwall/__main__.py) y [pruebas](backend/tests/test_simulacion.py). El motor devuelve un registro por vuelta y acepta una estrategia fija. |
-| Cómo comprobar este punto | Tras sincronizar un clon limpio con `git pull --ff-only origin main`, seguir [Ejecutar y probar](#ejecutar-y-probar). La carrera de ejemplo termina en **747.803 s**. |
-| Pruebas | 9 pruebas aprobadas. Se verificaron semilla, pista, Poisson, desgaste, neutralización, contabilidad de sectores y pits, datos inválidos y comparabilidad entre estrategias. |
-| Primer paso concreto | En `backend/pitwall/simulacion.py`, separar la transición de una vuelta para poder guardar el estado **al inicio** de la vuelta 18 (antes de decidir). Incluir vuelta, pista observada, compuesto, edad, tiempo acumulado y paradas previas. Comprobar que reanudar con las mismas muestras reconstruye la carrera de referencia. |
-| Después | Desde ese mismo estado, sortear futuros independientes entre repeticiones y compartidos dentro de cada par. Comparar parar al final de la 18 o de la 20. Usar como primer control dos estrategias idénticas: la diferencia debe ser cero en cada par. |
-| Bloqueos conocidos | Ninguno para el hito 2. Los parámetros de esta versión son didácticos. |
+| Etapa | **Hitos 1 y 2 terminados. Sigue el hito 3, muro de boxes web.** |
+| Disponible | [Motor por vueltas](backend/pitwall/simulacion.py), [guardado y reanudación](backend/pitwall/estado.py), [experimento Monte Carlo](backend/pitwall/montecarlo.py) y [estado de la vuelta 18](ejemplos/estado_v18.json). |
+| Cómo comprobar este punto | Actualizar el clon limpio con `git pull --ff-only origin main`, instalar `backend/requirements.txt` y ejecutar [el experimento](#reproducir-el-experimento-de-la-vuelta-18). Se esperan 4,069 victorias para la 18 y 931 para la 20. |
+| Pruebas | 17 pruebas aprobadas con `python -m unittest discover -s backend/tests -v` desde el entorno del proyecto. Cubren el hito 1, el corte antes de decidir, reanudación exacta, diferencias emparejadas y reproducción del archivo de resultados. |
+| Primer paso en la otra PC | Crear `backend/pitwall/api.py` con FastAPI. Exponer el estado observable y un endpoint de comparación que use `leer_punto`, `comparar` y `resumir`. Probar por HTTP que el caso 18/20 devuelve los mismos conteos y la misma media que [el resumen de referencia](ejemplos/montecarlo_v18_v20/resumen.json). |
+| Después | Conectar una pantalla en Next.js que permita avanzar la carrera, decidir la parada y consultar los resultados. La API puede reutilizar `avanzar_vuelta` para registrar la decisión antes de revelar el resultado de la vuelta. |
+| Bloqueos conocidos | Ninguno para comenzar el hito 3. Las conclusiones corresponden al circuito y a los parámetros didácticos del proyecto. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
 
@@ -30,6 +30,29 @@ py -3.14 -m venv .venv
 En la carrera de ejemplo, la pista pasa de seca a húmeda y luego a mojada. El auto completa la vuelta 3 con neumáticos de seco y carga **20.162 s** por parar. Empieza la vuelta 4 con intermedios de edad cero. El reloj final marca **747.803 s**. Para añadir otra parada, repetir `--parada` con su vuelta y compuesto. Se puede dejar la estrategia sin paradas omitiendo esa opción. Usar `--help` para ver los controles de pista, compuesto y tasa de incidentes.
 
 La función `simular_carrera(config, estrategia, semilla)` permite usar el motor desde Python. La estrategia es un diccionario como `{3: Compuesto.INTERMEDIO}`. Cada objeto `Vuelta` contiene las condiciones observadas, tiempos de los tres sectores, incidentes por gravedad, tránsito y servicio en pits, compuesto montado al final y tiempo acumulado. La prueba de Poisson suma los incidentes de 200 carreras de 30 vueltas con λ = 0.4 y contrasta el total con su esperanza de 2,400.
+
+### Reproducir el experimento de la vuelta 18
+
+El [punto guardado](ejemplos/estado_v18.json) contiene la configuración, la semilla del historial y el estado observable al inicio de la vuelta 18 de 30. El auto lleva 17 vueltas con neumáticos de seco, ninguna parada y 1,590.284 s acumulados. La pista acaba de pasar de seca a húmeda. A monta intermedios al **final de la 18** y B al **final de la 20**. El neumático nuevo empieza a contar en la vuelta siguiente en ambos casos.
+
+Desde la raíz del proyecto, con las dependencias instaladas en `.venv`, estos comandos vuelven a generar el punto de decisión y el informe en `corridas/`. Para otra ejecución, elige nombres de salida nuevos. También puedes pasar directamente `ejemplos/estado_v18.json` a `comparar`.
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.pitwall.montecarlo guardar corridas/estado_v18.json --vuelta 18 --semilla-carrera 42
+.\.venv\Scripts\python.exe -m backend.pitwall.montecarlo comparar corridas/estado_v18.json corridas/comparacion --parada-a 18 --parada-b 20 --repeticiones 5000 --semilla-mc 2026
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+```
+
+| Resultado de referencia | Parar en la 18 (A) | Parar en la 20 (B) |
+|---|---:|---:|
+| Tiempo medio total de carrera | 2,797.103 s | 2,802.842 s |
+| Futuros con mejor tiempo | 4,069 de 5,000 (81.38 %) | 931 de 5,000 (18.62 %) |
+
+Adelantar la parada ahorró **5.739 s de media** desde este estado, con cero empates. El intervalo de confianza aproximado del 95 % para el ahorro medio es **5.562 a 5.916 s**. Para calcularlo se utiliza la desviación muestral de las 5,000 diferencias emparejadas y el margen `1.96 × desviación / √5000`. El histograma muestra cuántas carreras individuales favorecieron a cada decisión. A la izquierda de cero gana A y a la derecha gana B.
+
+![Distribución de diferencias de tiempo entre parar en la 18 y en la 20](ejemplos/montecarlo_v18_v20/diferencias.png)
+
+El [CSV de pares](ejemplos/montecarlo_v18_v20/pares.csv) contiene los dos tiempos finales y su diferencia A − B para cada repetición. El [resumen JSON](ejemplos/montecarlo_v18_v20/resumen.json) conserva el estado, las semillas, las estrategias, las versiones y las estadísticas. Para repetir la continuación histórica exacta desde Python se usa `reanudar_referencia`. Para evaluar estrategias, `comparar` genera un futuro nuevo por repetición desde la pista observada y lo comparte entre A y B, con el mismo clima, incidentes, ruido de sector y tiempo de servicio por orden de parada.
 
 ### Parámetros del motor inicial
 
