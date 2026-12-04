@@ -6,12 +6,12 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 3 de diciembre de 2026 |
 |---|---|
-| Etapa | Plan revisado. La prioridad es reconstruir la parrilla completa en seco (hito 4A del [plan por entregables](#plan-por-entregables)). |
+| Etapa | Hito 4A en curso. Se completó la [tabla de cobertura de los 20 pilotos](backend/pitwall/datos/cobertura_monza_2024.md). |
 | Disponible | Prototipo de Markov, Poisson y Monte Carlo, muro web y [Monza 3D](web/public/models/monza_2024.glb). La [comparación actual](backend/pitwall/monza.py) usa cuatro pilotos y estima tiempos para dos planes de paradas en seco. |
 | Cómo comprobar el prototipo | Seguir «Arrancar el muro de boxes», abrir Monza 2024 y comparar 15 frente a 16 y 38. El resultado de referencia A − B es −7.305 s. |
-| Verificación del bloque | Cambio documental en README.md. Se revisaron el orden de entregas, los enlaces locales y el diff. La última verificación del software (77862ae) aprobó la compilación, 17 pruebas de Python y 5 de integración. |
-| Primer paso en la otra PC | Partir del [CSV de cuatro pilotos](backend/pitwall/datos/monza_2024.csv). Cruzar los inscritos de la sesión 9590 con la parrilla y clasificación oficiales y producir una tabla de cobertura por piloto antes de ajustar ritmos. |
-| Dependencias abiertas | La calibración de lluvia requiere sesiones húmedas o parámetros explícitos de escenario. La reconstrucción en seco puede comenzar con las fuentes de Monza. |
+| Verificación del bloque | Desde la raíz, ejecutar `python backend/pitwall/datos/cobertura_monza_2024.py` con acceso a internet. Dos ejecuciones produjeron el mismo informe. Se cruzaron los 20 cajones y resultados oficiales, 1 008 vueltas completadas, 50 tandas y 30 paradas. |
+| Primer paso en la otra PC | Exportar los registros normalizados por piloto y vuelta para los 20 dorsales. Conservar los tres S1 ausentes y la vuelta 8 incompleta de Tsunoda. Después conciliar los tiempos acumulados con clasificación y penalizaciones antes de ajustar ritmos. |
+| Dependencias abiertas | OpenF1 conserva la duración en carril para las 30 paradas, pero falta la duración detenida. Para reconstruir el orden en pista hay que distinguir sanciones servidas y aplicadas al resultado. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
 
