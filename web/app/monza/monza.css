@@ -27,3 +27,123 @@
 .orden input[type=number] { width:4.6rem; }
 .plan .en-linea { display:flex;align-items:center;gap:.4rem;margin-top:.7rem; }
 .grafo { white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:1rem; }
+/* Sala de carrera */
+.gran-premio {max-width:1540px;padding:clamp(.8rem,2.4vw,2.4rem);gap:1.15rem}
+.gran-premio>div:first-child {display:flex;flex-direction:column;gap:.12rem}
+.gran-premio h1 {display:flex;align-items:center;gap:.85rem;font-size:clamp(2.3rem,4vw,4.1rem);letter-spacing:-.025em}
+.gran-premio .circuito {font-weight:700;letter-spacing:.15em;font-size:.74rem;color:#48635b}
+.bandera-italia {display:inline-block;width:1.6rem;height:.94rem;background:linear-gradient(90deg,#009361 0 33.33%,#fbfaf3 33.33% 66.66%,#dc413a 66.66%);box-shadow:0 0 0 1px #15292020}
+.monza .puesto-mando {border:1px solid #243b40;border-radius:.78rem;overflow:hidden;background:#15272c;color:#edf3eb;padding:0;box-shadow:0 12px 30px #1b312522}
+.directo-barra,.directo-barra>div,.titulo-torre {display:flex;align-items:center}
+.directo-barra {padding:.62rem 1.1rem;gap:1rem;background:#13252b;border-bottom:1px solid #56726a}
+.directo-barra h2 {margin:0;font-size:1.38rem;line-height:1}
+.directo-barra>div {gap:.6rem}
+.directo-barra>span,.directo-barra>strong,.titulo-torre small {font-family:var(--display);letter-spacing:.09em;font-size:.8rem;font-weight:600}
+.directo-barra>span {color:#a4c8b8}
+.directo-barra>strong {margin-left:auto;font-size:1.04rem}
+.directo-barra i {font-style:normal;color:#96aca6}
+.testigo {width:.62rem;height:.62rem;border-radius:100%;background:#f0b663}
+.testigo.encendido {background:#8bdfaa;box-shadow:0 0 8px #80d886}
+.directo-grid {display:grid;grid-template-columns:minmax(0,1fr) 156px}
+.monza .cine {height:clamp(350px,56vh,740px);border-radius:0;background:#263d41}
+.cine .televisor,.superficie-tv {font-family:var(--display);font-weight:600;letter-spacing:.05em;font-variant-numeric:tabular-nums;background:#11252ce6;color:#faf9e9}
+.cine .televisor {left:1rem;bottom:.8rem;border-left:3px solid #a6d87c;padding:.36rem .62rem}
+.superficie-tv {position:absolute;right:.8rem;top:.8rem;border:1px solid #9ab5a24d;border-radius:4px;padding:.2rem .53rem;font-size:.85rem}
+.torre {height:clamp(350px,56vh,740px);display:flex;flex-direction:column;background:#1d3034;border-left:1px solid #51675e}
+.titulo-torre {padding:.45rem .65rem;justify-content:space-between;font-weight:700;border-bottom:1px solid #51675e;gap:.2rem;font-size:.91rem}
+.titulo-torre small {font-size:.59rem;color:#c4d0c0}
+.torre ol {padding:0;margin:0;overflow:auto;scrollbar-width:thin;list-style:none;display:flex;flex-direction:column;flex:1}
+.torre li {flex:1;min-height:21px}
+.torre button {height:100%;width:100%;min-height:0;border-radius:0;background:transparent;color:#f7f8f0;display:grid;grid-template-columns:2ch 4px 1fr auto;align-items:center;gap:.52rem;text-align:left;font-family:var(--display);line-height:1;padding:.13rem .65rem;border-bottom:1px solid #536a601f}
+.torre button:hover,.torre .seleccionado {background:#36504c}
+.torre button span,.torre button small {color:#a9c1b6;font-size:.78rem}
+.torre button i {height:70%;min-height:10px;border-radius:2px}
+.torre button b {font-size:1rem;letter-spacing:.06em}
+.mandos-directo {margin:0;padding:.73rem 1rem;background:#1a3034;align-items:center;gap:.8rem}
+.mandos-directo label {font-size:.72rem;color:#afc3b8;line-height:1.1;gap:.2rem}
+.mandos-directo select {min-height:29px;background:#233b3f;color:#f2f5ee;border:1px solid #526c67;border-radius:4px;padding:.15rem .4rem;font-size:.9rem}
+.mandos-directo .arrancar {background:#b7e482;color:#18271c;font-weight:700;padding:.63rem 1.4rem;font-size:1.08rem}
+.mandos-directo .saltar-pits {margin-left:auto;background:transparent;color:#d5e7db;border:1px solid #567567;min-height:33px;padding:.3rem .6rem}
+.tiempo-pista {display:flex;align-items:center;gap:.8rem;font-size:.72rem;color:#b5c8bd;padding:0 1rem .55rem;background:#1a3034}
+.monza .tiempo-pista input {max-width:none;width:auto;flex:1;accent-color:#b7e482}
+@media(max-width:680px){
+ .gran-premio {padding:.75rem;gap:.72rem}.gran-premio .circuito{font-size:.61rem}
+ .directo-grid{grid-template-columns:minmax(0,1fr)}.monza .cine {height:clamp(330px,55vh,530px)}
+ .torre{height:auto;border-left:0}.titulo-torre{display:none}.torre ol{flex-direction:row;overflow-x:auto;max-width:100%;flex:auto}
+ .torre li{flex:0 0 68px;min-height:29px}.torre button{grid-template-columns:1fr 3px 2.6ch;padding:.2rem .35rem;gap:.2rem}.torre button small{display:none}
+ .directo-barra{padding:.58rem .65rem;gap:.6rem}.directo-barra h2{font-size:1.14rem}.directo-barra>span{font-size:.61rem}
+ .mandos-directo{gap:.45rem;padding:.55rem .65rem}.mandos-directo .saltar-pits{margin-left:0}.mandos-directo .arrancar{padding:.54rem .68rem;font-size:.97rem}
+}
+.monza figure .vista-monza{height:clamp(345px,58vh,740px);background:#263d41}
+.lugares-monza{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.55rem}
+.lugares-monza button{min-height:34px;padding:.35rem .75rem;color:#305348;background:#e4e9df}
+.lugares-monza button[aria-pressed=true]{color:#fff;background:#29483f}
+.cine .inset-salida{position:absolute;top:12px;left:12px;width:clamp(138px,19%,225px);aspect-ratio:2.1;outline:1px solid #cddcc477;outline-offset:0;pointer-events:none;visibility:hidden}
+.cine .inset-salida.visible{visibility:visible}
+.inset-salida b{position:absolute;left:0;bottom:0;background:#162a2ccc;color:#f8f6eb;padding:1px 6px;font:600 .72rem var(--display);letter-spacing:.04em}
+.cargando-monza{min-height:50vh;background:#253b3f;color:white;border-radius:.78rem;display:grid;place-items:center}
+@media(max-width:795px){.cine .inset-salida{visibility:hidden}}
+.sala-monza{min-height:100svh;background:#e9ece6;color:#192d31}
+.sala-monza .cabecera{background:#17292e;border-bottom:2px solid #9ab991}
+.sala-monza .cab-interior,.sala-monza .gran-premio{max-width:1680px;padding-inline:clamp(.7rem,2.2vw,2.2rem)}
+.sala-monza .cab-interior{height:53px}
+.sala-monza nav a[aria-current]{color:#bee594}
+.sala-monza .gran-premio{padding-block:1rem;gap:.8rem}
+.sala-monza .cab-gp h1{font-size:clamp(1.9rem,3.2vw,3.5rem)}
+.cab-gp h1 span{color:#60756c}.cab-gp .bandera-italia{width:1.65rem;height:.92rem}
+.transmision{--altura:clamp(360px,calc(100svh - 265px),820px)}
+.transmision .directo-grid{grid-template-columns:clamp(112px,11vw,172px) minmax(0,1fr) clamp(205px,19vw,285px);grid-template-areas:"tiempos pista control"}
+.transmision .cine{grid-area:pista;height:var(--altura)}
+.transmision .torre{grid-area:tiempos;height:var(--altura);border:0;border-right:1px solid #51675e}
+.telemetria-vivo{display:grid;padding:.65rem .7rem;line-height:1.1;gap:.17rem;background:#20373a}
+.telemetria-vivo small,.orden-radio small{font:600 .66rem var(--display);letter-spacing:.14em;color:#c1d4bf}
+.telemetria-vivo b{font:700 2.1rem/1 var(--display);margin-bottom:.23rem}
+.telemetria-vivo em{font-style:normal;font-size:1.15rem;color:#a0b2aa}
+.telemetria-vivo strong{font:600 1.1rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.transmision .torre li{min-height:17px}
+.direccion-carrera{grid-area:control;height:var(--altura);overflow:auto;scrollbar-width:thin;border-left:1px solid #51675e;background:#1b3033;display:flex;flex-direction:column}
+.direccion-carrera h2{display:flex;gap:.52rem;align-items:center;font-size:clamp(1.13rem,1.4vw,1.55rem);margin:0;padding:.7rem .82rem;border-bottom:1px solid #45615b}
+.direccion-carrera h2 i{width:.8rem;height:.75rem;background:repeating-linear-gradient(0deg,#b9cdab 0 2px,transparent 2px 4px);transform:skewX(-12deg)}
+.orden-radio{margin:.8rem .8rem .35rem;padding:.54rem .65rem;border-left:3px solid #a5ce86;background:#2b4441;display:grid;gap:.2rem}
+.orden-radio[data-tipo=choque],.orden-radio[data-tipo=averia],.orden-radio[data-tipo=neutralizacion],.orden-radio[data-tipo=incidente]{border-color:#f9b765;background:#483f32}
+.orden-radio[data-tipo=clima]{border-color:#89cfe3;background:#29434c}
+.orden-radio b{font:600 1.22rem/1.1 var(--display)}
+.orden-radio p,.resultado-radio,.error-radio{font-size:.85rem;line-height:1.32;color:#d1dfd4}
+.direccion-carrera .opciones-muro{margin:.6rem .82rem;display:grid;gap:.52rem;align-items:stretch}
+.opciones-muro label{display:grid;gap:.17rem;color:#cad8ce;font-size:.77rem}
+.opciones-muro select,.opciones-muro input{border:1px solid #506c66;border-radius:4px;background:#223b3d;color:#f0f5e9;font:600 .94rem var(--body);padding:.34rem .42rem;width:100%;max-width:none!important;color-scheme:dark}
+.opciones-muro input::placeholder{color:#b7c6bd;font-weight:400}
+.direccion-carrera h3{font:600 1.15rem var(--display);margin:0}
+.transmitir{background:#bedb9e;color:#192d24;min-height:34px;padding:.35rem}
+.plan-radio{font-size:.77rem;color:#b2c5b7;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem;margin:.25rem 0}
+.plan-radio b{color:#ebf1e3}
+.historial-radio{border-top:1px solid #435a53;padding:.58rem .82rem}
+.historial-radio h3{display:flex;justify-content:space-between}
+.historial-radio h3 small{color:#acc0b2}
+.historial-radio ol{list-style:none;padding:0;margin:.25rem 0}
+.historial-radio li{display:grid;grid-template-columns:4ch 1fr;gap:.6rem;border-bottom:1px solid #39504b;padding:.32rem 0;color:#e0e8de;font:500 .84rem/1.25 var(--body)}
+.historial-radio time,.ritmo-reloj{color:#b4cbb9;font-family:var(--display);font-variant-numeric:tabular-nums}
+.resultado-radio,.error-radio{margin:.4rem .82rem}.error-radio{color:#ffb6a6}
+.transmision{display:flex;flex-direction:column}
+.transmision .directo-barra{order:0}
+.transmision .mandos-directo{order:1;border-bottom:1px solid #50665c}
+.transmision .directo-grid{order:2}
+@media(min-width:801px){
+ .transmision .mandos-directo{padding:.44rem .9rem;gap:1rem;margin:0}
+ .transmision .mandos-directo label{display:flex;align-items:center;gap:.4rem}
+ .transmision .mandos-directo .arrancar{min-height:35px;padding:.35rem 1.2rem}
+}
+.ritmo-reloj{margin-left:auto;letter-spacing:.08em}
+@media(max-width:800px){
+ .sala-monza .cab-interior{height:auto;min-height:50px;flex-wrap:wrap;gap:.35rem;padding-block:.45rem}
+ .sala-monza nav{gap:.75rem;flex-wrap:wrap}.sala-monza nav a{font-size:.85rem}
+ .transmision{display:grid;grid-template-columns:minmax(0,1fr)}
+ .transmision .directo-grid{display:contents}
+ .transmision .directo-barra{grid-row:1}.transmision .cine{grid-area:auto;grid-row:2;height:clamp(300px,55svh,510px)}
+ .transmision .mandos-directo{grid-row:3}.transmision .torre{grid-area:auto;grid-row:4;height:auto;border-right:0}
+ .transmision .direccion-carrera{grid-area:auto;grid-row:5;border:0;border-top:1px solid #51675e;height:auto}
+ .telemetria-vivo{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}.telemetria-vivo b{font-size:1.2rem;margin:0 .9rem 0 0}
+ .transmision .titulo-torre{display:none}.transmision .torre ol{display:flex;flex-direction:row;overflow-x:auto}
+ .transmision .torre li{flex:0 0 75px;height:32px}.transmision .torre button{grid-template-columns:2ch 3px 1fr;padding:.3rem;gap:.25rem}.transmision .torre button small{display:none}
+ .transmision .ritmo-reloj{margin-left:0}.sala-monza .cab-gp h1{font-size:1.85rem;gap:.5rem}
+}

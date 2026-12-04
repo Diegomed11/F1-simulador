@@ -124,7 +124,7 @@ def preparar_azar(semilla, clima, tasa):
     inicio = Pista.HUMEDA if clima == "variable" else Pista.SECA
     escenario = generar_escenario(config, inicio, 53, semilla)
     condiciones = [inicio] + [
-        x.pista_siguiente if clima == "variable" else Pista.SECA
+        x.pista_siguiente if clima in ("variable", "cambiante") else Pista.SECA
         for x in escenario.vueltas[:-1]
     ]
     inscritos = base()[1]
@@ -236,6 +236,7 @@ def correr(
     plan_previo=None,
     futuro=None,
     calendario_real=False,
+    ordenes_directo=(),
 ):
     coches, inscritos, _, perdidas, residuos, real, transito = base()
     controlados = set(rivales(piloto, ambito))
@@ -263,6 +264,9 @@ def correr(
     cola = [(0, d["cajon"], p) for p, d in inscritos.items()]
     heapq.heapify(cola)
     incidentes_graves = []
+    ordenes_en_pista = {}
+    for codigo, vuelta, instante, compuesto in ordenes_directo:
+        ordenes_en_pista.setdefault((codigo, vuelta), []).append((instante, compuesto))
     vuelta_lider = 0
     bandera = None
     while cola:
@@ -273,7 +277,7 @@ def correr(
             eventos_n, _, sorteos, afectados_n = preparar_azar(futuro, clima, tasa)
             eventos = eventos[:vuelta_lider] + eventos_n[vuelta_lider:]
             afectados = afectados[:vuelta_lider] + afectados_n[vuelta_lider:]
-            if clima == "variable" and vuelta_lider < 53:
+            if clima in ("variable", "cambiante") and vuelta_lider < 53:
                 desde = condiciones[max(0, vuelta_lider - 1)]
                 transiciones = generar_escenario(
                     Configuracion(tasa_incidentes=tasa),
@@ -457,6 +461,19 @@ def correr(
             )
             if n == 1:
                 a.parciales = d["salida"]
+        if s == 3 and (p, n) in ordenes_en_pista:
+            for instante, goma in ordenes_en_pista[p, n]:
+                if instante <= ahora:
+                    if (
+                        n == 52
+                        and len(a.compuestos) == 1
+                        and a.goma != "INTERMEDIATE"
+                        and ambiente == Pista.SECA
+                        and goma in (None, a.goma)
+                    ):
+                        a.siguiente = "MEDIUM" if a.goma == "HARD" else "HARD"
+                    else:
+                        a.siguiente = goma
         tiempo = a.parciales[s - 1] + round(
             1000
             * (extra_superficie(a.goma, ambiente) + evento.leves * 1.2 + 12 * neutral)

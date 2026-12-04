@@ -6,11 +6,16 @@ import math
 import random
 import sys
 import tempfile
+import shutil
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 
 import bpy
 from mathutils import Vector, kdtree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import arte_monza
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +70,19 @@ def material(nombre):
     bsdf.inputs["Roughness"].default_value = (
         0.43 if nombre in ("Cristal", "Visor", "Carrocería") else 0.86
     )
+    if nombre in ("Visor", "Acero", "Llanta", "Carrocería", "Cristal"):
+        bsdf.inputs["Metallic"].default_value = {
+            "Visor": 0.66,
+            "Acero": 0.68,
+            "Llanta": 0.64,
+            "Carrocería": 0.31,
+            "Cristal": 0.28,
+        }[nombre]
+        bsdf.inputs["Roughness"].default_value = (
+            0.24 if nombre in ("Visor", "Cristal", "Carrocería") else 0.4
+        )
+    if nombre == "Carrocería":
+        bsdf.inputs["Coat Weight"].default_value = 0.48
     return mat
 
 
@@ -107,6 +125,44 @@ class Lote:
                 (1, 2, 6, 5),
                 (2, 3, 7, 6),
                 (3, 0, 4, 7),
+            ],
+            color,
+        )
+
+    def tubo(self, a, b, r, color, caras=8):
+        a, b = Vector(a), Vector(b)
+        u = (b - a).normalized()
+        v = u.cross(
+            Vector((0, 0, 1)) if abs(u.z) < 0.88 else Vector((1, 0, 0))
+        ).normalized()
+        w = u.cross(v)
+        self.anillos(
+            [
+                [
+                    p
+                    + r
+                    * (v * math.cos(i * TAU / caras) + w * math.sin(i * TAU / caras))
+                    for i in range(caras)
+                ]
+                for p in (a, b)
+            ],
+            color,
+        )
+
+    def esferoide(self, p, radios, color):
+        x, y, z = p
+        rx, ry, rz = radios
+        self.anillos(
+            [
+                [
+                    (
+                        x + rx * math.cos(a) * math.cos(i * TAU / 10),
+                        y + ry * math.cos(a) * math.sin(i * TAU / 10),
+                        z + rz * math.sin(a),
+                    )
+                    for i in range(10)
+                ]
+                for a in (-1.53, -0.76, 0, 0.76, 1.53)
             ],
             color,
         )
@@ -215,14 +271,14 @@ def guardar(nombre):
     cam.ortho_scale = 6.8 if es_coche else 3010
     cam.clip_end = 12000
     scene.camera = camara
-    scene.render.engine = "BLENDER_WORKBENCH"
+    arte_monza.iluminar(scene, bpy.data.collections[GRUPO], es_coche)
     scene.display.shading.color_type = "MATERIAL"
     scene.display.shading.show_shadows = True
     scene.display.shading.show_cavity = True
     scene.world = scene.world or bpy.data.worlds.new("Cielo del parque")
     scene.world.color = (0.46, 0.63, 0.69)
     scene.display.shading.background_type = "WORLD"
-    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.view_transform = "AgX"
     scene.view_settings.exposure = 0.45
     scene.render.resolution_x = 1440
     scene.render.resolution_y = 900
@@ -240,6 +296,12 @@ def guardar(nombre):
     bpy.ops.wm.save_as_mainfile(
         filepath=str(ROOT / "assets/blender" / (nombre + ".blend")), compress=True
     )
+    if not es_coche:
+        for o in bpy.data.collections[GRUPO].objects:
+            if o.get("solo_panorama"):
+                o.hide_render = False
+                o.hide_set(False)
+        arte_monza.optimizar_exportacion(bpy.data.collections[GRUPO])
     with tempfile.TemporaryDirectory(dir=OUT.parent) as carpeta:
         modelo = Path(carpeta) / (nombre + ".glb")
         bpy.ops.export_scene.gltf(
@@ -251,7 +313,29 @@ def guardar(nombre):
             export_lights=False,
             export_animations=False,
         )
-        modelo.replace(OUT / modelo.name)
+        if es_coche:
+            modelo.replace(OUT / modelo.name)
+        else:
+            compacto = Path(carpeta) / "parque.glb"
+            subprocess.run(
+                [
+                    shutil.which("node") or "node",
+                    str(ROOT / "web/node_modules/gltfpack/cli.js"),
+                    "-i",
+                    str(modelo),
+                    "-o",
+                    str(compacto),
+                    "-cc",
+                    "-ce",
+                    "ext",
+                    "-kn",
+                    "-ke",
+                    "-km",
+                    "-noq",
+                ],
+                check=True,
+            )
+            compacto.replace(OUT / modelo.name)
 
 
 def carril_suavizado(c):
@@ -340,6 +424,10 @@ def circuito():
     lotes = defaultdict(Lote)
     pista = Camino(ruta("Ruta_S1")[:-1] + ruta("Ruta_S2")[:-1] + ruta("Ruta_S3"))
     pits = carril_suavizado(c)
+    perfiles = json.loads((ROOT / "assets/blender/perfil_monza.json").read_text())
+    for s in (1, 2, 3):
+        bpy.data.objects[f"Ruta_S{s}"]["avance"] = perfiles[f"s{s}"]
+    bpy.data.objects["Ruta_S1"]["lanzamiento"] = perfiles["salida"]
     # La colección original contiene el asfalto y su trayectoria OpenF1, en metros.
     for obj, tono in [
         ("Terreno", "Césped"),
@@ -540,7 +628,16 @@ def circuito():
         for lado in (-1, 1):
             l.caja(pista.punto(s, lado * 11), ang, 1.6, 1.8, 7.4, "Hormigón")
         l.caja((*p, 7.2), ang, 2.8, 25, 2.5, "Carbón")
-        letras(l, pista, s - 1.52, "MONZA", 7.85)
+        arte_monza.rotulo(
+            c,
+            pista,
+            s - 1.43,
+            0,
+            8.05,
+            "MONZA" if s == 14 else "AUTODROMO  NAZIONALE",
+            1.65 if s == 14 else 0.94,
+            material("Marfil"),
+        )
         for i, col in enumerate(("Verde", "Marfil", "Rojo")):
             l.caja(pista.punto(s - 1.43, (i - 1) * 5, 7.35), ang, 0.12, 4.9, 0.24, col)
         if s == 14:
@@ -592,6 +689,7 @@ def circuito():
         j = min(range(len(pits.p)), key=lambda j: (pits.p[j] - p.xy).length)
         marca.location = (*pits.p[j], 0.12)
         marca["equipo"] = equipos[i]
+        arte_monza.box(c, pits, j, equipos[i], i, Lote, lotes, material)
         # Límite pintado del puesto. El orden de garajes es ilustrativo.
         l.caja(
             (marca.location.x, marca.location.y, 0.096), ang, 5.6, 0.14, 0.012, "Ocre"
@@ -661,6 +759,19 @@ def circuito():
             l = lotes["Arboleda del parque"]
             h = R.uniform(8, 19)
             r = h * R.uniform(0.23, 0.39)
+            if arbolado.find((x, y, 0))[2] > 53:
+                lotes["Sombras del arbolado"].forma(
+                    [
+                        (
+                            x + 2 + r * 1.17 * math.cos(j * TAU / 9),
+                            y - 1 + r * 0.85 * math.sin(j * TAU / 9),
+                            -0.10,
+                        )
+                        for j in range(9)
+                    ],
+                    [tuple(range(9))],
+                    "Musgo",
+                )
             l.caja((x, y, 0), R.random() * TAU, h * 0.07, h * 0.07, h * 0.55, "Tronco")
             col = R.choice(("Hojas", "Brotes", "Musgo", "Bosque", "Pino"))
             if k % 4 == 0:
@@ -722,8 +833,30 @@ def circuito():
         for dx in (-0.9, 0.9):
             for dy in (-0.65, 0.65):
                 l.caja((x + dx, y + dy, z + 1.6), 0, 0.1, 0.1, 3.6, "Carbón")
+    arte_monza.parque(c, pista, lotes, material)
     for nombre, l in lotes.items():
         l.objeto(nombre, c)
+    arte_monza.maqueta(c, pista, pits, Lote, material, COLORES)
+    arte_monza.superficies(material)
+    guias = []
+    for o in bpy.context.scene.objects:
+        if o.name.startswith(("Ruta_", "Box_")) or o.name == "Servicio_Pits":
+            datos = {
+                k: list(v) if hasattr(v, "to_list") else v
+                for k, v in o.items()
+                if k in ("puntos_gltf", "avance", "lanzamiento", "equipo")
+            }
+            guias.append(
+                dict(
+                    nombre=o.name,
+                    datos=datos,
+                    pos=[o.location.x, o.location.z, -o.location.y],
+                )
+            )
+    (OUT / "guias_monza.json").write_text(
+        json.dumps(guias, ensure_ascii=False, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
     bpy.context.scene["referencia_visual"] = (
         "Diorama original de Monza; trazado OpenF1 9590. Paisajismo ilustrativo."
     )
@@ -1020,8 +1153,57 @@ def coche():
             [(0, 1, 2, 3)],
             "Acento",
         )
+    # Escape central, luz trasera, aletas de suelo, cámara T y franjas de casco.
+    barra("Escape", (0, -1.86, 0.55), (0, -2.24, 0.57), 0.085, "Acero")
+    barra("Escape", (0, -2.232, 0.57), (0, -2.249, 0.57), 0.061, "Carbón")
+    piezas["Luz trasera"].caja((0, -2.23, 0.26), 0, 0.21, 0.09, 0.16, "Carbón")
+    for a in (-0.063, 0, 0.063):
+        for z in (0.29, 0.35):
+            piezas["Luz trasera"].caja((a, -2.285, z), 0, 0.043, 0.015, 0.041, "Rojo")
+    for lado in (-1, 1):
+        for j in range(3):
+            piezas["Bordes del suelo"].caja(
+                (lado * (0.83 + j * 0.022), -0.38 - j * 0.16, 0.15),
+                lado * 0.17,
+                0.038,
+                0.62,
+                0.095,
+                "Carbón",
+            )
+        barra("Cámara T", (0, -0.61, 1.14), (lado * 0.195, -0.61, 1.14), 0.042, "Ocre")
+        piezas["Lamas del pontón"].caja(
+            (lado * 0.60, -0.48, 0.70), lado * 0.1, 0.12, 0.51, 0.018, "Carbón"
+        )
+        for j in range(5):
+            piezas["Lamas del pontón"].caja(
+                (lado * 0.60, -0.69 + j * 0.095, 0.718),
+                lado * 0.2,
+                0.13,
+                0.017,
+                0.016,
+                "Acero",
+            )
     for nombre, l in piezas.items():
-        l.objeto(nombre, c)
+        obj = l.objeto(nombre, c)
+        if nombre.startswith(("Delantera", "Trasera")):
+            for f in obj.data.polygons:
+                if obj.data.materials[f.material_index].name.endswith("Neumático"):
+                    f.use_smooth = True
+        elif nombre in (
+            "Monocasco",
+            "Pontones",
+            "Cubierta del motor",
+            "Ala trasera",
+            "Ala delantera",
+        ):
+            mod = obj.modifiers.new("Cantos de carrocería", "BEVEL")
+            mod.width = 0.021
+            mod.segments = 3
+            mod = obj.modifiers.new("Normales de panel", "WEIGHTED_NORMAL")
+            mod.keep_sharp = True
+            bpy.context.view_layer.objects.active = obj
+            for nombre_mod in [mod.name for mod in obj.modifiers]:
+                bpy.ops.object.modifier_apply(modifier=nombre_mod)
     bpy.context.scene["frente_gltf"] = "-Z"
     guardar("monoplaza")
 

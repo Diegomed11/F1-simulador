@@ -20,7 +20,7 @@ test("Monza conserva los parciales reales y recalcula las dos estrategias", asyn
   expect(contiene(tramos[0], ruta("Ruta_Pits").slice(-3))).toBeTruthy();
   expect((await request.post("/api/monza", {data:{una:15, primera:38, segunda:16}})).status()).toBe(422);
   await page.goto("/");
-  await page.getByRole("link", { name: "Monza 2024" }).click();
+  await page.getByRole("link", { name: "Circuito" }).click();
   await expect(page.getByText("-7.305 s")).toBeVisible();
   await expect(page.locator(".vista-monza canvas").or(page.getByText(/requiere WebGL/))).toBeVisible();
   await expect(page.getByRole("cell", {name:"27.361", exact:true})).toBeVisible();
@@ -32,47 +32,31 @@ test("Monza conserva los parciales reales y recalcula las dos estrategias", asyn
   await expect(page.getByText("-7.305 s")).toHaveCount(0);
 });
 
-test("el reloj distingue un ciclo de pits de una inversión en pista", async ({ page }) => {
-  await page.goto("/monza");
-  await page.getByRole("link", { name: "Reloj de parrilla" }).click();
-  await page.getByRole("combobox", { name: /Reloj/ }).selectOption("observado");
-  await expect(page.getByText("Ciclo de pits · PER quedó por delante de VER")).toBeVisible();
-  await page.getByRole("slider", {name:/Vuelta/}).fill("4");
-  await expect(page.getByText("En pista · OCO quedó por delante de TSU")).toBeVisible();
-  await page.getByRole("combobox", { name: /Reloj/ }).selectOption("simulado");
-  await page.getByRole("slider", {name:/Vuelta/}).fill("159");
-  const orden = page.getByRole("table").first().getByRole("row");
-  await expect(orden.nth(1)).toContainText("NOR");
-  await expect(page.getByText("Retirado · 7 v. completadas").first()).toBeVisible();
+test("la antigua vista abre la carrera y la API distingue pista y boxes", async ({page,request})=>{
+  await page.goto("/monza/parrilla");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link",{name:"Reloj de parrilla"})).toHaveCount(0);
+  const c=await (await request.get("/api/parrilla")).json();
+  expect(c.observado.cambios).toContainEqual({gana:"PER",pierde:"VER",vuelta:22,sector:3,contexto:"pits"});
+  expect(c.observado.cambios).toContainEqual({gana:"OCO",pierde:"TSU",vuelta:2,sector:1,contexto:"pista"});
+  expect(c.simulado.resultado.TSU.vueltas).toBe(7);
 });
 
-test("cada coche tiene su tasa y deja de registrar sectores al retirarse", async ({ page, request }) => {
-  await page.goto("/monza/parrilla");
-  const tasa = page.getByRole("combobox", { name: /Tasa de abandono/ });
-  await expect(tasa).toHaveValue("coches");
-  await expect(page.getByRole("combobox", { name: /Reloj/ })).toHaveValue("simulado");
-  const api = await (await request.get("/api/parrilla")).json();
+test("la fiabilidad individual conserva la referencia por equipo y corta los sectores",async({request})=>{
+  const api=await (await request.get("/api/parrilla")).json();
+  type Ficha={piloto:string;p_por_vuelta:number;vueltas_en_riesgo_previas:number;puesto_tasa_comun:number};
+  const fila=(c:{comparacion:Ficha[]},p:string)=>c.comparacion.find(x=>x.piloto===p)!;
   expect(api.fiabilidad).toBe("coches");
-  await expect(page.getByText("Avería · V36", { exact: true })).toBeVisible();
-  const leclerc = page.getByRole("table").last().getByRole("row").filter({ has: page.getByRole("rowheader", { name: "LEC", exact: true }) });
-  const sainz = page.getByRole("table").last().getByRole("row").filter({ has: page.getByRole("rowheader", { name: "SAI", exact: true }) });
-  await expect(leclerc).toContainText("0.0700 %");
-  await expect(sainz).toContainText("0.0404 %");
-  await expect(page.getByText("Debut · referencia del equipo")).toBeVisible();
-  await expect(leclerc.getByRole("cell").last()).toHaveText("P3");
-  await page.getByRole("slider", {name:/Vuelta/}).fill("105");
-  await expect(page.getByRole("table").first().getByText("LEC", { exact: true })).toBeVisible();
-  await page.getByRole("slider", {name:/Vuelta/}).fill("106");
-  await expect(page.getByRole("table").first().getByText("LEC", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("table").first().getByText("SAI", { exact: true })).toBeVisible();
-  await tasa.selectOption("equipos");
-  await page.getByRole("button", { name: "Aplicar al reloj simulado" }).click();
-  await expect(sainz).toContainText("0.0560 %");
-  await expect(leclerc).toContainText("0.0560 %");
-  await tasa.selectOption("sin_fallas");
-  await page.getByRole("button", { name: "Aplicar al reloj simulado" }).click();
-  await expect(page.getByText(/Averías mecánicas en esta corrida: 0/)).toBeVisible();
-  await expect(page.getByRole("table").first().getByText("LEC", { exact: true })).toBeVisible();
+  expect(fila(api,"LEC").p_por_vuelta).toBeCloseTo(.0007000,7);
+  expect(fila(api,"SAI").p_por_vuelta).toBeCloseTo(.000404,6);
+  expect(fila(api,"COL").vueltas_en_riesgo_previas).toBe(0);
+  expect(fila(api,"LEC").puesto_tasa_comun).toBe(3);
+  expect(api.simulado.resultado.LEC.vuelta_retiro).toBe(36);
+  expect(api.simulado.cruces.filter((x:{piloto:string})=>x.piloto==="LEC")).toHaveLength(105);
+  const equipos=await (await request.get("/api/parrilla?fiabilidad=equipos")).json();
+  expect(fila(equipos,"SAI").p_por_vuelta).toBe(fila(equipos,"LEC").p_por_vuelta);
+  const sin=await (await request.get("/api/parrilla?fiabilidad=sin_fallas")).json();
+  expect(sin.comparacion.some((x:{causa_retiro_sim:string})=>x.causa_retiro_sim==="averia_mecanica")).toBeFalsy();
   expect((await request.get("/api/parrilla?fiabilidad=invalida")).status()).toBe(422);
   expect((await request.get("/api/parrilla?semilla=-1")).status()).toBe(422);
 });

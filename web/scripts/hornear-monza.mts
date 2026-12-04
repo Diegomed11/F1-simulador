@@ -4,6 +4,7 @@ import { Object3D } from "three";
 import {
   leerRutas,
   situarParrilla,
+  colorRueda,
   type Cruce,
   type Inscrito,
 } from "../app/monza/trayectorias.ts";
@@ -22,7 +23,7 @@ const gltf = JSON.parse(
 const raiz = new Object3D();
 for (const n of gltf.nodes) {
   const o = new Object3D();
-  o.name = n.name;
+  o.name = n.name ?? "";
   o.userData = n.extras ?? {};
   if (n.translation) o.position.fromArray(n.translation);
   raiz.add(o);
@@ -41,7 +42,13 @@ for (const c of carrera.cruces) {
   tiempos.add(c.reloj_ms);
   anclas.get(c.piloto)!.add(c.reloj_ms);
 }
-for (let t = 0; t < fin; t += 250) tiempos.add(t);
+for (let t = 0; t < fin; t += 125) tiempos.add(t);
+const servicios = new Map(
+  carrera.inscritos.map((f) => [f.piloto, new Map<number, number>()]),
+);
+const cambiosGoma = new Map(
+  carrera.inscritos.map((f) => [f.piloto, [] as [number, string][]]),
+);
 const curvas = new Map(
   carrera.inscritos.map((f) => [f.piloto, [] as number[][]]),
 );
@@ -60,7 +67,13 @@ for (const t of [...tiempos].sort((a, b) => a - b)) {
     const metros = prev
       ? prev[5] + Math.hypot(x - prev[1], y - prev[2], z - prev[3])
       : 0;
-    fila.push([t, x, y, z, ang, metros]);
+    fila.push([t, x, y, z, ang, metros, pose.giro]);
+    const piloto = carrera.inscritos[i].piloto;
+    if (pose.enBox)
+      servicios.get(piloto)!.set(pose.servicioInicio, pose.servicioFin);
+    const cambios = cambiosGoma.get(piloto)!,
+      goma = colorRueda(pasos.get(piloto)!, pose, t);
+    if (cambios.at(-1)?.[1] !== goma) cambios.push([t, goma]);
   });
 }
 function reducir(
@@ -81,6 +94,7 @@ function reducir(
       error(2) / 0.12,
       error(4) / 0.035,
       error(5) / 0.15,
+      error(6) / 0.025,
     );
     if (valor > mayor) {
       mayor = valor;
@@ -97,17 +111,18 @@ const coches = carrera.inscritos.map((f) => {
     claves = muestras.length ? [muestras[0]] : [];
   let prev = 0;
   for (let i = 1; i < muestras.length; i++)
-    if (anclas.get(f.piloto)!.has(muestras[i][0])) {
+    if (
+      anclas.get(f.piloto)!.has(muestras[i][0]) ||
+      i === muestras.length - 1
+    ) {
       reducir(muestras, prev, i, claves);
       prev = i;
     }
   return {
     ...f,
     claves: claves.map((a) => a.map((v) => Math.round(10000 * v) / 10000)),
-    gomas: pasos
-      .get(f.piloto)!
-      .filter((c, i) => i === 0 || c.contexto === "salida_pits")
-      .map((c) => [c.reloj_ms - c.parcial_ms, c.compuesto]),
+    gomas: cambiosGoma.get(f.piloto),
+    servicios: [...servicios.get(f.piloto)!.entries()],
   };
 });
 writeFileSync(archivo, JSON.stringify({ fin, coches }));

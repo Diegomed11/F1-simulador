@@ -61,6 +61,15 @@ def curva(accion, obj, ruta, indice, pares):
     f.update()
 
 
+def conectar(o, propiedad, indice, auto, variable, expresion):
+    drv = o.driver_add(propiedad, indice).driver
+    v = drv.variables.new()
+    v.name = variable
+    v.targets[0].id = auto
+    v.targets[0].data_path = f'["{variable}"]'
+    drv.expression = expresion
+
+
 def obtener_muestras():
     python = ROOT / (
         ".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python"
@@ -109,7 +118,7 @@ def animar():
     for p in piezas:
         if p.name.startswith(("Delantera", "Trasera")):
             y = 1.53 if p.name.startswith("Delantera") else -1.63
-            centro = Vector((0, y, 0.365))
+            centro = Vector((-0.8 if "izquierda" in p.name else 0.8, y, 0.365))
             p.data.transform(Matrix.Translation(-centro))
             ruedas[p.name] = centro
     raiz = bpy.data.collections.new("Carrera · Monza 2024")
@@ -125,6 +134,9 @@ def animar():
         auto["equipo"] = f["equipo"]
         auto["dorsal"] = f["dorsal"]
         auto["metros"] = 0.0
+        auto["direccion"] = 0.0
+        auto["elevacion"] = 0.0
+        auto["extraccion"] = 0.0
         colores = COLORES[f["equipo"]]
         materiales = {}
         for pieza in piezas:
@@ -134,12 +146,18 @@ def animar():
             o.parent = auto
             if pieza.name in ruedas:
                 o.location = ruedas[pieza.name]
-                drv = o.driver_add("rotation_euler", 0).driver
-                var = drv.variables.new()
-                var.name = "metros"
-                var.targets[0].id = auto
-                var.targets[0].data_path = '["metros"]'
-                drv.expression = "-metros / 0.365"
+                conectar(o, "rotation_euler", 0, auto, "metros", "-metros / 0.365")
+                if pieza.name.startswith("Delantera"):
+                    conectar(o, "rotation_euler", 2, auto, "direccion", "direccion")
+                lado = -1 if "izquierda" in pieza.name else 1
+                conectar(
+                    o,
+                    "location",
+                    0,
+                    auto,
+                    "extraccion",
+                    f"{lado}*(0.8+0.52*extraccion)",
+                )
             for slot in o.material_slots:
                 mat = slot.material
                 if not mat:
@@ -176,6 +194,37 @@ def animar():
             curva(accion, auto, "location", i, [(frame(x[0]), x[i + 1]) for x in k])
         curva(accion, auto, "rotation_euler", 2, [(frame(x[0]), x[4]) for x in k])
         curva(accion, auto, '["metros"]', 0, [(frame(x[0]), x[5]) for x in k])
+        curva(accion, auto, '["direccion"]', 0, [(frame(x[0]), x[6]) for x in k])
+        for prop in ("extraccion", "elevacion"):
+            puntos = [(1, 0)]
+            for a, b in f["servicios"]:
+                for j in range(41):
+                    t = j / 40
+
+                    def suave(v):
+                        v = min(1, max(0, v))
+                        return v * v * (3 - 2 * v)
+
+                    v = (
+                        suave(t / 0.16) * suave((1 - t) / 0.19)
+                        if prop == "elevacion"
+                        else suave((t - 0.2) / 0.18) * suave((0.8 - t) / 0.19)
+                    )
+                    puntos.append((frame(a + (b - a) * t), v))
+            curva(accion, auto, '["' + prop + '"]', 0, puntos)
+        if f["servicios"]:
+            # La elevación se suma a la altura de rodadura sin alterar los cruces.
+            for o in list(auto.children):
+                if o.type not in ("MESH", "FONT"):
+                    continue
+                conectar(
+                    o,
+                    "location",
+                    2,
+                    auto,
+                    "elevacion",
+                    f"{o.location.z}+.105*elevacion",
+                )
         fin = frame(k[-1][0])
         for i in range(3):
             curva(accion, auto, "scale", i, [(1, 1), (fin, 1), (fin + 0.01, 0)])
@@ -201,9 +250,91 @@ def animar():
             )
             scene.camera = obj
             scene.timeline_markers.new("Salida", frame=1).camera = obj
+
+            def camara(nombre, pos):
+                cam = bpy.data.cameras.new(nombre)
+                cam.lens = 34
+                toma = bpy.data.objects.new(nombre, cam)
+                c.objects.link(toma)
+                toma.location = pos
+                mira = toma.constraints.new("TRACK_TO")
+                mira.target = auto
+                mira.track_axis = "TRACK_NEGATIVE_Z"
+                mira.up_axis = "UP_Y"
+                return toma
+
+            x = min(k, key=lambda x: abs(x[0] - 11000))
+            exterior = camara(
+                "Tribuna · primera frenada",
+                (x[1] + 13 * math.cos(x[4]), x[2] + 13 * math.sin(x[4]), 4.5),
+            )
+            scene.timeline_markers.new(
+                "Primera frenada", frame=round(frame(8500))
+            ).camera = exterior
+            scene.timeline_markers.new(
+                "Persecución", frame=round(frame(14500))
+            ).camera = obj
+            for a, b in f["servicios"]:
+                x = min(k, key=lambda x: abs(x[0] - (a + b) / 2))
+                g = x[4]
+                toma = camara(
+                    "Pit lane · servicio",
+                    (
+                        x[1] - 5 * math.cos(g) - 3.3 * math.sin(g),
+                        x[2] - 5 * math.sin(g) + 3.3 * math.cos(g),
+                        2.2,
+                    ),
+                )
+                scene.timeline_markers.new(
+                    "Entrada al box", frame=round(frame(a - 1700))
+                ).camera = toma
+                scene.timeline_markers.new(
+                    "Salida del box", frame=round(frame(b + 1300))
+                ).camera = obj
             scene.timeline_markers.new(
                 "Meta de Sainz", frame=math.ceil(fin) + 1
             ).camera = bpy.data.objects["Vista general"]
+    for o in scene.objects:
+        rol = o.get("gesto_box")
+        if rol not in ("pistola", "gato"):
+            continue
+        accion = bpy.data.actions.new(o.name + " · servicio")
+        o.animation_data_create().action = accion
+        lado = o["lado_box"]
+        inicial = o.location.copy()
+        g = o.rotation_euler.z
+        eventos = sorted(
+            (a, b)
+            for f in muestras["coches"]
+            if f["equipo"] == o["equipo_box"]
+            for a, b in f["servicios"]
+        )
+        canales = (
+            [("rotation_euler", 1, -lado * 0.42)]
+            if rol == "pistola"
+            else [
+                ("location", 0, lado * 0.24 * math.sin(g)),
+                ("location", 1, -lado * 0.24 * math.cos(g)),
+            ]
+        )
+        for ruta, ind, amp in canales:
+            v = inicial[ind] if ruta == "location" else 0
+            pares = [(1, v)]
+            for a, b in eventos:
+                for j in range(21):
+                    t = j / 20
+
+                    def suave(x):
+                        x = max(0, min(1, x))
+                        return x * x * (3 - 2 * x)
+
+                    pares.append(
+                        (
+                            frame(a + (b - a) * t),
+                            v + amp * suave(t / 0.16) * suave((1 - t) / 0.19),
+                        )
+                    )
+            curva(accion, o, ruta, ind, pares)
     scene.render.fps = FPS
     scene.render.fps_base = 1
     scene.frame_start = 1

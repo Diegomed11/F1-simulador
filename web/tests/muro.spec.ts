@@ -43,7 +43,7 @@ test("FastAPI reproduce el resumen completo y Next muestra el cálculo solicitad
   expect(directa.ok()).toBeTruthy();
   expect(await directa.json()).toEqual(informe.resumen);
 
-  await page.goto("/");
+  await page.goto("/laboratorio");
   await expect(
     page.getByRole("button", { name: "Entrar a pits en la 18" }),
   ).toBeVisible();
@@ -84,7 +84,7 @@ test("una parada desde el navegador reproduce las vueltas del motor y sobrevive 
       { cwd: repo, encoding: "utf8" },
     ),
   );
-  await page.goto("/");
+  await page.goto("/laboratorio");
   const respuesta = page.waitForResponse((r) =>
     r.url().endsWith("/api/vueltas"),
   );
@@ -112,7 +112,7 @@ test("en móvil se configura una carrera, se llega a meta y se recupera la refer
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/laboratorio");
   await page.getByRole("button", { name: "Configurar carrera" }).click();
   await page.getByLabel("Vueltas de carrera").fill("2");
   await page.getByLabel("Pista inicial").selectOption("mojada");

@@ -4,6 +4,9 @@ type Contexto = { params: Promise<{ recurso: string }> };
 const metodos: Record<string, string> = {
   monza: "POST",
   "gran-premio": "POST",
+  "coches-monza":"GET",
+  "iniciar-monza":"POST",
+  "orden-monza":"POST",
   "estrategias-monza": "POST",
   "decision-monza": "POST",
   parrilla: "GET",
