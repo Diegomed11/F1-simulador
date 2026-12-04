@@ -4,15 +4,15 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 ## Relevo vigente entre PCs
 
-| Dato | Estado al 30 de noviembre de 2026 |
+| Dato | Estado al 3 de diciembre de 2026 |
 |---|---|
-| Etapa | **Hito 3 terminado. Sigue el hito 4, circuito y monoplaza en 3D.** |
-| Disponible | [API FastAPI](backend/pitwall/api.py), [muro de boxes en Next.js](web/app/page.tsx) y [pruebas HTTP y de navegador](web/tests/muro.spec.ts). Se puede abrir la referencia de la vuelta 18, configurar una carrera desde la salida, parar, avanzar y comparar estrategias desde el estado actual. |
-| Cómo comprobar este punto | En un clon limpio, ejecutar `git pull --ff-only origin main` y seguir [Arrancar el muro de boxes](#arrancar-el-muro-de-boxes). Pulsar **Comparar paradas** con los valores iniciales: 18 frente a 20, 5,000 futuros y semilla 2026. |
-| Pruebas | 17 pruebas de Python y 4 de integración aprobadas, además de la compilación de producción de Next.js. FastAPI y el navegador reprodujeron el [resumen completo del hito 2](ejemplos/montecarlo_v18_v20/resumen.json). Se verificaron también una parada frente al motor de consola, la recarga y la llegada a meta en pantalla móvil. |
-| Primer paso en la otra PC | Crear en Blender un circuito de prueba con tres sectores y un carril de pits, guardar el original en `assets/blender/` y exportar el primer GLB a `web/public/models/`. Usar nombres estables para los tres tramos y la bifurcación de pits. |
-| Primera integración 3D | Mostrar una vuelta ya completada del `historial`. Recorrer los tres sectores con las duraciones de `sectores_s` y tomar el carril de pits cuando `monta_al_final` tenga valor. Verificar que su reproducción dura `tiempo_s` a velocidad 1×, incluidos tránsito y servicio, y que cambiar la velocidad sólo altera la animación. |
-| Bloqueos conocidos | Ninguno para comenzar el hito 4. Los tiempos y probabilidades corresponden al modelo didáctico. |
+| Etapa | **Hito 4 en curso. Circuito y carril de pits disponibles.** |
+| Disponible | [Circuito editable](assets/blender/circuito.blend) y [modelo web](web/public/models/circuito.glb). El muro del hito 3 sigue ofreciendo la carrera interactiva y la comparación Monte Carlo. |
+| Cómo comprobar este punto | Abrir el original en Blender 5.3 o importar el GLB en una escena vacía. Con Next.js en marcha, el archivo se sirve en `/models/circuito.glb`. |
+| Pruebas del bloque | Se reabrió el original, se importó y renderizó el GLB y se verificaron sus mallas de pista, el cierre de las rutas y la coincidencia de los tres marcadores de pits. El GLB es autocontenido (194 168 bytes). El hito 3 registró 17 pruebas de Python, 4 de integración y la compilación de Next.js aprobadas. |
+| Primer paso en la otra PC | Modelar el monoplaza y probarlo en la web con una vuelta completada del historial. Usar las rutas del circuito descritas abajo. |
+| Integración pendiente | Reproducir los tres sectores con las duraciones de `sectores_s`, desviar el auto cuando `monta_al_final` tenga valor y detenerlo en el punto de servicio. Verificar que la vuelta dura `tiempo_s` a velocidad 1×, incluidos tránsito y servicio, y que cambiar la velocidad sólo altera la animación. |
+| Bloqueos conocidos | Ninguno para continuar con el monoplaza. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
 
@@ -152,7 +152,13 @@ El informe mostrará la diferencia emparejada **Δ = tiempo A − tiempo B** en 
 
 Una consulta que justifica el grafo es **«¿Qué compuesto disponible es compatible con la condición observada y cuál lleva el auto?»**. Al seleccionar la vuelta, la interfaz puede mostrar el camino desde el auto hasta el compuesto y la condición. El resultado Monte Carlo agrega la diferencia de tiempo estimada entre parar y seguir. Esto permite distinguir la explicación sobre compatibilidad de la evidencia estadística sobre rendimiento.
 
-El motor, la API y las pruebas de Python están en `backend/`. La interfaz y sus pruebas de integración están en `web/`. El hito 4 incorporará los originales en `assets/blender/` y sus modelos exportados en `web/public/models/`.
+El motor, la API y las pruebas de Python están en `backend/`. La interfaz y sus pruebas de integración están en `web/`. El hito 4 guarda los originales en `assets/blender/` y sus modelos exportados en `web/public/models/`.
+
+### Rutas del circuito para la reproducción 3D
+
+Las mallas visibles se llaman `Sector_1`, `Sector_2`, `Sector_3` y `Carril_Pits`. En el GLB, los nodos `Ruta_S1`, `Ruta_S2`, `Ruta_S3` y `Ruta_Pits` contienen la propiedad extra `puntos_gltf`. Three.js la expone en `node.userData.puntos_gltf`. Leer el arreglo de tres en tres como coordenadas de escena `(x, y, z)` en metros, con Y hacia arriba y los puntos ordenados en sentido de carrera. Los extremos consecutivos coinciden. Para recorrer un sector a ritmo uniforme, interpolar por distancia acumulada entre puntos.
+
+En una vuelta con parada, seguir el sector 3 hasta `Entrada_Pits`, tomar `Ruta_Pits`, detenerse en `Servicio_Pits` y terminar en `Salida_Pits`, que coincide con el inicio del sector 1. Para reexportar el original como glTF binario, activar **Custom Properties** y mantener la conversión **+Y Up**. Si se modifica el trazado, actualizar también los puntos de las rutas y comprobar sus uniones.
 
 ## Plan por entregables
 
