@@ -6,11 +6,11 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 3 de diciembre de 2026 |
 |---|---|
-| Etapa | **Hito 4B completado.** Ritmo seco por sector disponible para los 20 dorsales. Hay validación individual en 19 pilotos y una estimación de equipo para Tsunoda. |
+| Etapa | **4C en preparación.** Ya se pueden auditar inversiones de orden por sector. La carrera simulada con tráfico, fallas y decisiones de equipo es trabajo pendiente. |
 | Disponible | [Modelo de ritmo](backend/pitwall/ritmo_seco.py), [predicciones por vuelta y etiquetas](ejemplos/ritmo_monza_2024/vueltas.csv) y [errores por piloto, sector y compuesto](ejemplos/ritmo_monza_2024/errores.csv). La pantalla de una frente a dos paradas sigue usando el experimento de cuatro pilotos. |
 | Cómo comprobar el prototipo | Seguir «Arrancar el muro de boxes», abrir Monza 2024 y comparar 15 frente a 16 y 38. El resultado de referencia A − B es −7.305 s. |
-| Verificación del bloque | Dos ejecuciones de `python -m backend.pitwall.validar_ritmo` con las dependencias del proyecto produjeron los mismos CSV. Se evaluaron 641 vueltas y pasaron las 19 pruebas de Python. |
-| Primer paso en la otra PC | Hito 4C. Usar el predictor seco para simular desde los cajones oficiales, aplicar por separado el coste de entrada y salida y comparar puestos y brechas con el 4A. Usar las etiquetas de tráfico para validar el efecto de seguir a otro coche. |
+| Verificación del bloque | El [análisis de cruces](backend/pitwall/orden_monza.py) reproduce 37 inversiones en 545 observaciones próximas fuera de vueltas de pits. Se probó además el intercambio VER/PER en V22. Pasaron las 21 pruebas de Python. |
+| Primer paso en la otra PC | Implementar el reloj de 20 coches de 4C.1 y comprobarlo en seco con las paradas históricas. Usar los casos de V2 y V22 del [diseño de carrera](#diseño-de-carrera-para-los-hitos-4c-a-4e) como pruebas de atribución. |
 | Limitaciones de los datos | Tsunoda carece de vueltas limpias. El blando sólo tiene una. Los cruces de sector aproximan el tráfico y el tiempo detenido en boxes sigue sin desglose para las 30 paradas. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
@@ -204,6 +204,42 @@ El motor, la API y las pruebas de Python están en `backend/`. La interfaz y sus
 Las mallas visibles se llaman `Sector_1`, `Sector_2`, `Sector_3` y `Carril_Pits`. En el GLB, los nodos `Ruta_S1`, `Ruta_S2`, `Ruta_S3` y `Ruta_Pits` contienen la propiedad extra `puntos_gltf`. Three.js la expone en `node.userData.puntos_gltf`. Leer el arreglo de tres en tres como coordenadas de escena `(x, y, z)` en metros, con Y hacia arriba y los puntos ordenados en sentido de carrera. Los extremos consecutivos coinciden. Para recorrer un sector a ritmo uniforme, interpolar por distancia acumulada entre puntos.
 
 En una vuelta con parada, seguir el sector 3 hasta `Entrada_Pits`, tomar `Ruta_Pits`, detenerse en `Servicio_Pits` y terminar en `Salida_Pits`, que coincide con el inicio del sector 1. Para reexportar el original como glTF binario, activar **Custom Properties** y mantener la conversión **+Y Up**. Si se modifica el trazado, actualizar también los puntos de las rutas y comprobar sus uniones.
+
+## Diseño de carrera para los hitos 4C a 4E
+
+### 4C.1 · Reloj, orden y pits
+
+Python conservará por coche la distancia completada (vuelta y sector), el tiempo de paso, el compuesto y su edad, el estado mecánico y la disponibilidad del box. La decisión de parar se toma al abrir la vuelta y se ejecuta al final. En cada sector se calcula primero el tiempo en pista libre con 4B; después se resuelven tráfico y eventos hasta el próximo cruce. Los coches doblados continúan sobre la misma pista y pueden estorbar. Un cambio de puesto deportivo exige comparar distancia de carrera equivalente. Al retirarse, un coche conserva su último cruce. Las sanciones de clasificación se aplican una vez en meta según el 4A.
+
+Primera corrida: salida y estrategias históricas, seco, sin averías aleatorias. En reproducción de datos, respetar el abandono observado de Tsunoda. En simulación, registrar por separado una retirada guionizada si se usa para contrastar aquel caso. Para las entradas y salidas, estimar la pérdida neta con respecto al ritmo libre en ambos lados de la parada. El tiempo completo en carril incluye un tramo que el coche habría recorrido también en pista. Las sanciones servidas y las colas deben llevar su propia etiqueta antes de calibrar una parada normal.
+
+### 4C.2 · Alcances y adelantamientos
+
+El [analizador de orden](backend/pitwall/orden_monza.py) reconstruye meta, S2 y S1 a partir del reloj acumulado y de los parciales disponibles. Desde V2 toma cada pareja contigua al inicio de un sector y comprueba quién cruzó primero la siguiente línea. Conserva las parejas cuyo orden se mantuvo. Omite empates y parejas sin ambos cruces. Para la muestra próxima usa hasta 1.000 s iniciales y excluye el sector si alguno está en una vuelta de entrada o salida de pits. Es un filtro conservador. Los datos miden inversiones netas: una salida de pista puede producir una y dos pases entre las mismas líneas pueden cancelarse.
+
+| Parejas próximas en la misma vuelta | Inversiones | Orden conservado |
+|---|---:|---:|
+| S1 | 29 | 156 |
+| S2 | 7 | 185 |
+| S3 | 1 | 167 |
+
+Desde la raíz, `python -m backend.pitwall.orden_monza --csv corridas/parejas_monza.csv` exporta la vuelta, sector, pilotos, brechas inicial y final en milisegundos y marcas de pits e inversión. En V2/S1 Ocon pasó de 0.197 s detrás de Tsunoda a 0.294 s por delante. En V22/S3 Pérez pasó de 3.178 s detrás de Verstappen a 0.840 s por delante mientras Verstappen entraba a boxes. El primer caso sirve para revisar un posible pase en pista; el segundo prueba el filtro de pits.
+
+**Regla a implementar.** Formar parejas contiguas en pista y estimar si el perseguidor alcanza al de delante con los ritmos libres de 4B. Para las parejas con alcance, calibrar la probabilidad de invertir el orden usando sector, brecha inicial y ventaja de ritmo estimada antes del sector. El compuesto y la edad ya afectan ese ritmo. Aplicar la misma selección de alcances al conjunto de calibración; las frecuencias brutas de la tabla tienen otro denominador. Si un sector tiene pocos casos, compartir información con la parrilla. Un sorteo favorable permite el cambio sólo si hay tiempo para completarlo. Si falla, limitar el tiempo de cruce del perseguidor al del coche de delante más un margen positivo calibrado con persecuciones observadas. Resolver los trenes de coches en orden de encuentro y recalcular vecinos tras cada pase. Registrar sector, rivales, brecha previa y causa. Validar sobre bloques de vueltas reservados con tasas de inversión, brechas tras intentos fallidos y cambios por pits por separado.
+
+### Motor y fiabilidad
+
+**Rendimiento en seco (4C).** La referencia de cada coche será su perfil piloto/equipo de 4B. En Monza 2024 ya incluye la combinación de unidad de potencia, chasis y puesta a punto. El primer modelo no necesita asignar segundos adicionales por fabricante. Para estudiar rectas, auditar cobertura de velocidades por coche, separar pista libre de rebufo y comprobar si la velocidad relativa previa al sector mejora la predicción de pases en reserva. Con una carrera no se puede identificar una diferencia causal de potencia entre fabricantes.
+
+**Fallas (4D).** Usar estados operativo, con pérdida de potencia y retirado. En cada coche activo, sortear la transición una vez por vuelta. Para una tasa constante por coche-vuelta `h`, la probabilidad en un tramo de duración `d` vueltas es `1 − exp(−h·d)`. Si hay pérdida de potencia, sumar una penalización en segundos por sector mientras persista; un retiro detiene el reloj en el último cruce válido. Estimar tasas con exposición y fallas de causa mecánica documentada en varias carreras, agrupando por equipo o proveedor sólo con cobertura suficiente. Separar colisiones, otras causas y causas desconocidas. Hasta disponer de esa muestra, usar cero en la referencia y escenarios de sensibilidad con tasas y pérdidas declaradas. Un retiro mecánico puede originar una neutralización según el escenario; ese mismo suceso se registra una sola vez. Pruebas: tasa cero, pérdida de potencia forzada y retiro forzado sin nuevos cruces.
+
+### Estrategias de los equipos (4C histórico y 4E reactivo)
+
+En modo histórico, cada coche entra en las vueltas documentadas. En modo reactivo, cada equipo evalúa seguir una vuelta o montar ahora uno de sus compuestos disponibles. Para cada alternativa proyecta coste de parada, ritmo por edad, tráfico tras la reincorporación y estado del compañero hasta la meta bajo los mismos futuros. Por defecto, los rivales buscan el mejor puesto final esperado para sus coches (suma de puestos en modo equipo, con orden de clasificación y abandonos definidos por el motor). Registrar la decisión y los costes previstos. Para el jugador se mantienen los objetivos de victoria y mejora de su puesto real. Las estrategias rivales pueden diferir por coche, neumáticos, posición, ritmo y ocupación del box. Una preferencia propia de una escudería por arriesgar o conservar exigiría evidencia de más carreras.
+
+Los compañeros comparten un puesto de servicio. Si el segundo llega antes de que termine el primero, espera `máx(0, fin_servicio_1 − llegada_2)`. Ejemplo de prueba: llegan con 1.2 s de separación y el primero ocupa el box durante 2.5 s; el segundo espera 1.3 s. Monza 2024 carece de duración detenida para esas paradas: en escenarios reactivos se declarará el servicio supuesto y se descompondrá el coste neto para evitar contarlo dos veces. El tránsito por el carril puede solaparse entre compañeros.
+
+**Criterio de integración.** Una carrera debe poder explicar cada cambio de puesto por inversión en pista, ciclo de boxes, retiro o ajuste al clasificar; registrar causa indeterminada si la evidencia histórica es ambigua. Probar políticas idénticas en futuros emparejados, una doble parada con cola y otra sin cola. La interfaz podrá mostrar, por ejemplo, que una decisión ganó un puesto al salir de boxes y cuántas veces esa ganancia se sostuvo hasta meta.
 
 ## Plan por entregables
 
