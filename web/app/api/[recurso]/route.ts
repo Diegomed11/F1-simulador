@@ -18,7 +18,9 @@ async function enviar(request: NextRequest, { params }: Contexto) {
     return new Response(null, { status: 405 });
   const origen = process.env.PITWALL_API_URL ?? "http://127.0.0.1:8000";
   try {
-    const upstream = await fetch(new URL(`/api/${recurso}`, origen), {
+    const url = new URL(`/api/${recurso}`, origen);
+    if (recurso === "parrilla") url.search = request.nextUrl.search;
+    const upstream = await fetch(url, {
       method: request.method,
       headers: { "Content-Type": "application/json" },
       body: request.method === "POST" ? await request.text() : undefined,

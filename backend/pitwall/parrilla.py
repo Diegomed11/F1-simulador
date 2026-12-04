@@ -9,6 +9,8 @@ from itertools import combinations
 from pathlib import Path
 from statistics import median
 
+import numpy as np
+
 from .orden_monza import milisegundos
 from .ritmo_seco import DATOS, ajustar
 
@@ -16,6 +18,40 @@ from .ritmo_seco import DATOS, ajustar
 def cargar(nombre):
     with (DATOS / nombre).open(encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+# La tabla histórica usa nombres de escudería con proveedor de motor.
+EQUIPOS = {
+    "Alpine Renault": "alpine",
+    "Aston Martin Aramco Mercedes": "aston-martin",
+    "Ferrari": "ferrari",
+    "Haas Ferrari": "haas",
+    "Kick Sauber Ferrari": "kick-sauber",
+    "McLaren Mercedes": "mclaren",
+    "Mercedes": "mercedes",
+    "RB Honda RBPT": "rb",
+    "Red Bull Racing Honda RBPT": "red-bull",
+    "Williams Mercedes": "williams",
+}
+MODOS_FIABILIDAD = ("parrilla", "equipos", "sin_fallas", *sorted(EQUIPOS.values()))
+
+
+def tasas_fiabilidad():
+    return {
+        r["equipo"]: float(r["p_por_vuelta"])
+        for r in cargar("fiabilidad_2024/por_equipo.csv")
+    }
+
+
+def riesgos_por_piloto(coches, modo, tasas):
+    if modo == "sin_fallas":
+        return dict.fromkeys(coches, 0.0)
+    if modo == "equipos":
+        return {p: tasas[EQUIPOS[f[0]["equipo"]]] for p, f in coches.items()}
+    clave = "TOTAL" if modo == "parrilla" else modo
+    if clave not in tasas or modo == "TOTAL":
+        raise ValueError("Modo de fiabilidad desconocido.")
+    return dict.fromkeys(coches, tasas[clave])
 
 
 def parciales_reloj(fila):
@@ -71,7 +107,7 @@ def perdida_base(coches, modelo):
     return round(median(entradas)), round(median(salidas))
 
 
-def trayectoria(filas, modelo, perdidas, simular):
+def trayectoria(filas, modelo, perdidas, simular, riesgo, rng):
     pasos = []
     reloj = 0
     piloto = filas[0]["piloto"]
@@ -80,6 +116,10 @@ def trayectoria(filas, modelo, perdidas, simular):
     limite = 53 if simular and piloto != "TSU" else len(filas)
     carril_previo = 0
     for n in range(1, limite + 1):
+        # Transición al iniciar la vuelta. El estado retirado es absorbente:
+        # se devuelve el historial existente antes de emitir S1, pits u otra vuelta.
+        if simular and rng.random() < riesgo:
+            return pasos, "averia_mecanica"
         fila = filas[min(n, len(filas)) - 1]
         extension = max(0, n - len(filas))
         edad = int(fila["edad_inicio"]) + extension
@@ -113,15 +153,19 @@ def trayectoria(filas, modelo, perdidas, simular):
                 paso.sancion_en_parada_ms = milisegundos(fila["sancion_en_parada_s"])
             pasos.append(paso)
         carril_previo = milisegundos(fila["carril_oficial_s"]) if entrada else 0
-    return pasos
+    return pasos, "abandono_historico" if piloto == "TSU" else None
 
 
-def cerrar_carrera(trayectorias):
-    bandera = min(p[-1].reloj_ms for p in trayectorias.values() if p[-1].vuelta == 53)
+def cerrar_carrera(trayectorias, retiros):
+    bandera = min(
+        (p[-1].reloj_ms for p in trayectorias.values() if p and p[-1].vuelta == 53),
+        default=float("inf"),
+    )
     for piloto, pasos in trayectorias.items():
         for j, paso in enumerate(pasos):
             if paso.sector == 3 and paso.reloj_ms >= bandera:
                 trayectorias[piloto] = pasos[: j + 1]
+                retiros.pop(piloto, None)  # La bandera precede al siguiente sorteo.
                 break
 
 
@@ -146,13 +190,25 @@ def inversiones(antes, ahora, vuelta, sector):
     return cambios
 
 
-def carrera(coches, ajustes, modelo, perdidas, simular):
-    caminos = {
-        p: trayectoria(filas, modelo, perdidas, simular) for p, filas in coches.items()
-    }
-    cerrar_carrera(caminos)
+def carrera(coches, ajustes, modelo, perdidas, simular, riesgos=None, semilla=42):
+    caminos, retiros = {}, {}
+    for piloto, filas in coches.items():
+        # Cada dorsal conserva su secuencia al comparar tasas con la misma semilla.
+        rng = (
+            np.random.default_rng([semilla, int(filas[0]["dorsal"])])
+            if simular
+            else None
+        )
+        riesgo = riesgos[piloto] if riesgos is not None else 0
+        caminos[piloto], causa = trayectoria(
+            filas, modelo, perdidas, simular, riesgo, rng
+        )
+        if causa:
+            retiros[piloto] = causa
+    cerrar_carrera(caminos, retiros)
     for piloto, camino in caminos.items():
-        camino[-1].estado = "retirado" if piloto == "TSU" else "meta"
+        if camino:
+            camino[-1].estado = "retirado" if piloto in retiros else "meta"
     lineas = defaultdict(dict)
     for piloto, camino in caminos.items():
         for paso in camino:
@@ -168,9 +224,16 @@ def carrera(coches, ajustes, modelo, perdidas, simular):
         antes = {p: x.reloj_ms for p, x in ahora.items()}
 
     # Las sanciones sólo reordenan a clasificados a la misma distancia.
-    fin = {p: camino[-1] for p, camino in caminos.items()}
+    fin = {p: camino[-1] for p, camino in caminos.items() if camino}
+    # Una avería en la salida tiene reloj cero; este origen nunca se emite como cruce.
+    for p in coches:
+        if p not in fin:
+            fin[p] = Paso(p, 0, 0, 0, 0, coches[p][0]["compuesto"], 0, "salida")
+    ajustes = {p: 0 if p in retiros else valor for p, valor in ajustes.items()}
     for vueltas in sorted({x.vuelta for x in fin.values()}):
-        grupo = {p: x for p, x in fin.items() if x.vuelta == vueltas and p != "TSU"}
+        grupo = {
+            p: x for p, x in fin.items() if x.vuelta == vueltas and p not in retiros
+        }
         corregido = {
             p: Paso(
                 p, vueltas, 0, 0, x.reloj_ms + ajustes[p], x.compuesto, x.edad, "meta"
@@ -183,19 +246,21 @@ def carrera(coches, ajustes, modelo, perdidas, simular):
             )
         )
     orden = sorted(
-        fin, key=lambda p: (p == "TSU", -fin[p].vuelta, fin[p].reloj_ms + ajustes[p])
+        fin, key=lambda p: (p in retiros, -fin[p].vuelta, fin[p].reloj_ms + ajustes[p])
     )
-    ganador = orden[0]
+    ganador = next((p for p in orden if p not in retiros), None)
     resultado = {}
     for pos, p in enumerate(orden, 1):
         x = fin[p]
         total = x.reloj_ms + ajustes[p]
-        deficit = fin[ganador].vuelta - x.vuelta
+        deficit = fin[ganador].vuelta - x.vuelta if ganador is not None else None
         brecha = None
-        if deficit == 0:
+        if deficit == 0 and p not in retiros:
             brecha = total - (fin[ganador].reloj_ms + ajustes[ganador])
         resultado[p] = dict(
-            puesto=pos if p != "TSU" else None,
+            puesto=None if p in retiros else pos,
+            causa_retiro=retiros.get(p),
+            vuelta_retiro=x.vuelta + 1 if p in retiros else None,
             vueltas=x.vuelta,
             pista_ms=x.reloj_ms,
             ajuste_ms=ajustes[p],
@@ -213,7 +278,7 @@ def carrera(coches, ajustes, modelo, perdidas, simular):
 
 
 @lru_cache(maxsize=1)
-def comparar():
+def referencia():
     filas = cargar("monza_2024_vueltas.csv")
     coches = defaultdict(list)
     for f in filas:
@@ -227,7 +292,29 @@ def comparar():
     modelo = ajustar()
     perdidas = perdida_base(coches, modelo)
     observado = carrera(coches, ajustes, modelo, perdidas, False)
-    simulado = carrera(coches, ajustes, modelo, perdidas, True)
+    return coches, ajustes, modelo, perdidas, oficial, observado
+
+
+@lru_cache(maxsize=2)
+def carrera_con_tasa_comun(semilla):
+    coches, ajustes, modelo, perdidas, _, _ = referencia()
+    riesgos = riesgos_por_piloto(coches, "parrilla", tasas_fiabilidad())
+    return carrera(coches, ajustes, modelo, perdidas, True, riesgos, semilla)
+
+
+@lru_cache(maxsize=3)
+def comparar(fiabilidad="parrilla", semilla=42):
+    if not 0 <= semilla <= 2**32 - 1:
+        raise ValueError("Semilla fuera de rango.")
+    coches, ajustes, modelo, perdidas, oficial, observado = referencia()
+    tasas = tasas_fiabilidad()
+    riesgos = riesgos_por_piloto(coches, fiabilidad, tasas)
+    comun = carrera_con_tasa_comun(semilla)
+    simulado = (
+        comun
+        if fiabilidad == "parrilla"
+        else carrera(coches, ajustes, modelo, perdidas, True, riesgos, semilla)
+    )
     resumen = []
     for r in oficial:
         p = r["piloto"]
@@ -242,6 +329,13 @@ def comparar():
         resumen.append(
             dict(
                 piloto=p,
+                equipo=coches[p][0]["equipo"],
+                p_por_vuelta=riesgos[p],
+                causa_retiro_sim=b["causa_retiro"],
+                vuelta_retiro_sim=b["vuelta_retiro"],
+                puesto_tasa_comun=comun["resultado"][p]["puesto"],
+                causa_retiro_comun=comun["resultado"][p]["causa_retiro"],
+                vuelta_retiro_comun=comun["resultado"][p]["vuelta_retiro"],
                 puesto_4a=a["puesto"],
                 puesto_sim=b["puesto"],
                 vueltas_4a=a["vueltas"],
@@ -256,6 +350,9 @@ def comparar():
             )
         )
     return dict(
+        fiabilidad=fiabilidad,
+        semilla=semilla,
+        tasas=tasas,
         observado=observado,
         simulado=simulado,
         comparacion=resumen,
@@ -271,11 +368,19 @@ def main():
         type=Path,
         help="Exportar clasificación, cruces y cambios por sector",
     )
+    parser.add_argument(
+        "--fiabilidad",
+        default="parrilla",
+        choices=MODOS_FIABILIDAD,
+    )
+    parser.add_argument("--semilla", type=int, default=42)
     args = parser.parse_args()
-    datos = comparar()
+    datos = comparar(args.fiabilidad, args.semilla)
     for r in datos["comparacion"]:
         gap = r["brecha_sim_ms"]
         detalle = f" · +{gap / 1000:.3f} s" if gap is not None else ""
+        if r["causa_retiro_sim"]:
+            detalle += f" · {r['causa_retiro_sim']} en V{r['vuelta_retiro_sim']}"
         print(
             f"{r['piloto']}  4A {r['puesto_4a'] or 'NC'} → 4C {r['puesto_sim'] or 'NC'}"
             f"   {r['vueltas_sim']} vueltas{detalle}"
@@ -290,7 +395,16 @@ def main():
             with (args.destino / f"{nombre}.csv").open(
                 "w", encoding="utf-8", newline=""
             ) as f:
-                w = csv.DictWriter(f, filas[0].keys(), lineterminator="\n")
+                campos = (
+                    filas[0].keys()
+                    if filas
+                    else (
+                        Paso.__dataclass_fields__
+                        if nombre.startswith("cruces")
+                        else ("vuelta", "sector", "gana", "pierde", "contexto")
+                    )
+                )
+                w = csv.DictWriter(f, campos, lineterminator="\n")
                 w.writeheader()
                 w.writerows(filas)
 

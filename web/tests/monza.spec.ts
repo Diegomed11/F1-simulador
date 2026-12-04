@@ -42,5 +42,27 @@ test("el reloj distingue un ciclo de pits de una inversión en pista", async ({ 
   await page.getByRole("slider").fill("159");
   const orden = page.getByRole("table").first().getByRole("row");
   await expect(orden.nth(1)).toContainText("NOR");
-  await expect(page.getByText("Retirado · V7").first()).toBeVisible();
+  await expect(page.getByText("Retirado · 7 v. completadas").first()).toBeVisible();
+});
+
+test("la fiabilidad por equipo detiene los cruces a partir de la avería", async ({ page, request }) => {
+  await page.goto("/monza/parrilla");
+  const tasa = page.getByRole("combobox", { name: /Tasa de abandono/ });
+  await expect(tasa).toHaveValue("parrilla");
+  await expect(page.getByText(/Averías mecánicas en esta corrida: 0/)).toBeVisible();
+  await tasa.selectOption("equipos");
+  await page.getByRole("button", { name: "Aplicar al reloj simulado" }).click();
+  await expect(page.getByText("Avería · V36", { exact: true })).toBeVisible();
+  const leclerc = page.getByRole("table").last().getByRole("row").filter({ has: page.getByRole("rowheader", { name: "LEC", exact: true }) });
+  await expect(leclerc.getByRole("cell").last()).toHaveText("P3");
+  await page.getByRole("slider").fill("105");
+  await expect(page.getByRole("table").first().getByText("LEC", { exact: true })).toBeVisible();
+  await page.getByRole("slider").fill("106");
+  await expect(page.getByRole("table").first().getByText("LEC", { exact: true })).toHaveCount(0);
+  await tasa.selectOption("mclaren");
+  await page.getByRole("button", { name: "Aplicar al reloj simulado" }).click();
+  await expect(page.getByText(/Averías mecánicas en esta corrida: 0/)).toBeVisible();
+  await expect(page.getByRole("table").first().getByText("LEC", { exact: true })).toBeVisible();
+  expect((await request.get("/api/parrilla?fiabilidad=invalida")).status()).toBe(422);
+  expect((await request.get("/api/parrilla?semilla=-1")).status()).toBe(422);
 });

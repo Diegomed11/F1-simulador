@@ -13,18 +13,24 @@ type Cambio = { vuelta: number; sector: number; gana: string; pierde: string; co
 type Carrera = { cruces: Paso[]; cambios: Cambio[] };
 type Fila = {
   piloto: string; puesto_4a: number | null; puesto_sim: number | null;
+  equipo: string; p_por_vuelta: number; causa_retiro_sim: string | null; vuelta_retiro_sim: number | null;
+  puesto_tasa_comun: number | null; causa_retiro_comun: string | null; vuelta_retiro_comun: number | null;
   vueltas_4a: number; vueltas_sim: number; brecha_4a_ms: number | null;
   brecha_sim_ms: number | null; error_brecha_ms: number | null;
 };
-type Datos = { observado: Carrera; simulado: Carrera; comparacion: Fila[] };
+type Datos = { fiabilidad: string; semilla: number; tasas: Record<string, number>; observado: Carrera; simulado: Carrera; comparacion: Fila[] };
 const nombres: Record<string, string> = {
   entrada_pits: "Entrada a pits", salida_pits: "Salida de pits", pista: "En pista",
   salida: "Salida", pits: "Ciclo de pits", ajuste_final: "Ajuste final",
   HARD: "Duro", MEDIUM: "Medio", SOFT: "Blando",
 };
 const segundos = (ms: number) => (ms / 1000).toFixed(3);
+function retiro(causa: string | null, vuelta: number | null) {
+  if (!causa) return "—";
+  return (causa === "averia_mecanica" ? "Avería" : "Abandono histórico") + " · V" + vuelta;
+}
 function brecha(ms: number | null, vueltas: number, puesto: number | null) {
-  if (puesto === null) return "Retirado · V" + vueltas;
+  if (puesto === null) return "Retirado · " + vueltas + " v. completadas";
   if (ms === null) return "−" + (53 - vueltas) + " v.";
   return ms === 0 ? "Ganador" : "+" + segundos(ms) + " s";
 }
@@ -33,13 +39,19 @@ export default function Parrilla() {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState("");
   const [modo, setModo] = useState<"observado" | "simulado">("observado");
+  const [fiabilidad, setFiabilidad] = useState("parrilla");
+  const [semilla, setSemilla] = useState("42");
+  const [consulta, setConsulta] = useState({ fiabilidad: "parrilla", semilla: 42 });
+  const aplicado = datos?.fiabilidad === consulta.fiabilidad && datos?.semilla === consulta.semilla;
   const [linea, setLinea] = useState(66);
   useEffect(() => {
     let vigente = true;
-    pedir<Datos>("parrilla").then(r => { if (vigente) setDatos(r); })
+    setError("");
+    const parametros = new URLSearchParams({ fiabilidad: consulta.fiabilidad, semilla: String(consulta.semilla) });
+    pedir<Datos>("parrilla?" + parametros).then(r => { if (vigente) setDatos(r); })
       .catch(e => { if (vigente) setError(e.message); });
     return () => { vigente = false; };
-  }, []);
+  }, [consulta]);
   const vuelta = Math.ceil(linea / 3);
   const sector = (linea - 1) % 3 + 1;
   const carrera = datos?.[modo];
@@ -51,9 +63,30 @@ export default function Parrilla() {
       <nav><a href="/monza">Monza 2024</a></nav></div></header>
     <main className="monza">
       <div><p className="circuito">Monza 2024 · Carrera en seco</p><h1>Reloj de parrilla</h1></div>
+      <section><h2>Fiabilidad mecánica</h2>
+        <form onSubmit={e => {
+          e.preventDefault();
+          setModo("simulado");
+          setConsulta({ fiabilidad, semilla: Number(semilla) });
+        }}>
+          <label>Tasa de abandono<select value={fiabilidad} onChange={e => setFiabilidad(e.target.value)}>
+            <option value="parrilla">Media de la parrilla</option>
+            <option value="equipos">Cada coche con la tasa de su equipo</option>
+            <option value="sin_fallas">Sin averías mecánicas</option>
+            <optgroup label="Usar una misma tasa para todos">
+              {Object.entries(datos?.tasas ?? {}).filter(([id]) => id !== "TOTAL").map(([id, tasa]) =>
+                <option key={id} value={id}>{id} · {(100*tasa).toFixed(4)} % por vuelta</option>)}
+            </optgroup>
+          </select></label>
+          <label>Semilla<input type="number" min={0} max={4294967295} step={1} required value={semilla}
+            onChange={e => setSemilla(e.target.value)} /></label>
+          <button className="oscuro">Aplicar al reloj simulado</button>
+        </form>
+        <p>Conserva la semilla para comparar tasas con los mismos sorteos por piloto y vuelta.</p>
+      </section>
       {error && <p role="alert">{error}</p>}
-      {!error && !datos && <p role="status">Cargando cruces de sector…</p>}
-      {datos && <>
+      {!error && !aplicado && <p role="status">Cargando cruces de sector…</p>}
+      {datos && aplicado && !error && <>
         <section><h2>Orden de paso</h2>
           <p>Elige una línea de cronometraje para ver quién llegó primero y con qué diferencia.</p>
           <label>Reloj<select value={modo} onChange={e => setModo(e.target.value as typeof modo)}>
@@ -74,11 +107,14 @@ export default function Parrilla() {
           <p>Los cambios indican inversiones entre cruces. Una maniobra concreta dentro del sector requiere telemetría adicional.</p>
         </section>
         <section><h2>Clasificación y brechas</h2>
-          <p>Ambos relojes usan la salida, las paradas y el abandono de Tsunoda de 2024. La simulación usa el ritmo libre esperado desde la vuelta 2. Cada brecha toma como referencia al ganador de su carrera.</p>
-          <div className="tabla"><table><thead><tr>{["Piloto","4A","Simulación","Brecha 4A","Brecha simulada","Error de brecha"].map(x=><th key={x}>{x}</th>)}</tr></thead>
+          <p>La probabilidad de avería se aplica al inicio de cada vuelta del reloj simulado. Tsunoda conserva su retiro histórico si llega a completar V7. Las brechas se miden respecto del ganador de cada carrera.</p>
+          <p>Semilla {datos.semilla} · Averías mecánicas en esta corrida: {datos.comparacion.filter(f => f.causa_retiro_sim === "averia_mecanica").length}.</p>
+          <div className="tabla"><table><thead><tr>{["Piloto","4A","Simulación","Brecha 4A","Brecha simulada","Error de brecha","Riesgo por vuelta","Retiro simulado"].map(x=><th key={x}>{x}</th>)}{datos.fiabilidad !== "parrilla" && <th>Con tasa de parrilla · misma semilla</th>}</tr></thead>
           <tbody>{datos.comparacion.map(f=><tr key={f.piloto}><th>{f.piloto}</th><td>{f.puesto_4a ?? "NC"}</td><td>{f.puesto_sim ?? "NC"}</td>
             <td>{brecha(f.brecha_4a_ms,f.vueltas_4a,f.puesto_4a)}</td><td>{brecha(f.brecha_sim_ms,f.vueltas_sim,f.puesto_sim)}</td>
-            <td>{f.error_brecha_ms === null ? "—" : segundos(f.error_brecha_ms)+" s"}</td></tr>)}</tbody></table></div>
+            <td>{f.error_brecha_ms === null ? "—" : segundos(f.error_brecha_ms)+" s"}</td><td>{(100*f.p_por_vuelta).toFixed(4)} %</td>
+            <td>{retiro(f.causa_retiro_sim, f.vuelta_retiro_sim)}</td>
+            {datos.fiabilidad !== "parrilla" && <td>{f.puesto_tasa_comun !== null ? "P" + f.puesto_tasa_comun : retiro(f.causa_retiro_comun, f.vuelta_retiro_comun)}</td>}</tr>)}</tbody></table></div>
           <p>Ajustes que cambiaron el orden final en el reloj seleccionado: {sanciones.map(c=>c.gana+" por delante de "+c.pierde).join(", ") || "ninguno"}.</p>
         </section>
       </>}

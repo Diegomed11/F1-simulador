@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .monza import comparar_monza
-from .parrilla import comparar as comparar_parrilla
+from .parrilla import MODOS_FIABILIDAD, comparar as comparar_parrilla
 from .estado import PuntoGuardado, leer_punto
 from .montecarlo import comparar, resumir
 from .simulacion import (
@@ -131,5 +131,10 @@ def monza(plan: PlanMonza):
 
 
 @app.get("/api/parrilla")
-def parrilla_monza():
-    return comparar_parrilla()
+def parrilla_monza(
+    fiabilidad: str = "parrilla",
+    semilla: Annotated[int, Query(ge=0, le=2**32 - 1)] = 42,
+):
+    if fiabilidad not in MODOS_FIABILIDAD:
+        raise HTTPException(422, "Modo de fiabilidad desconocido.")
+    return comparar_parrilla(fiabilidad, semilla)
