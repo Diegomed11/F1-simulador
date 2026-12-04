@@ -6,12 +6,12 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 3 de diciembre de 2026 |
 |---|---|
-| Etapa | **Hito 4A cerrado.** Se reconstruyeron las vueltas y la clasificación de toda la parrilla. Sigue el hito 4B, ritmo individual en seco. |
-| Disponible | [Vueltas de los 20 pilotos](backend/pitwall/datos/monza_2024_vueltas.csv), [conciliación por piloto](backend/pitwall/datos/monza_2024_conciliacion.csv) y [auditoría de cobertura](backend/pitwall/datos/cobertura_monza_2024.md). El comparador web actual usa la muestra original de cuatro pilotos. |
+| Etapa | **Hito 4B completado.** Ritmo seco por sector disponible para los 20 dorsales. Hay validación individual en 19 pilotos y una estimación de equipo para Tsunoda. |
+| Disponible | [Modelo de ritmo](backend/pitwall/ritmo_seco.py), [predicciones por vuelta y etiquetas](ejemplos/ritmo_monza_2024/vueltas.csv) y [errores por piloto, sector y compuesto](ejemplos/ritmo_monza_2024/errores.csv). La pantalla de una frente a dos paradas sigue usando el experimento de cuatro pilotos. |
 | Cómo comprobar el prototipo | Seguir «Arrancar el muro de boxes», abrir Monza 2024 y comparar 15 frente a 16 y 38. El resultado de referencia A − B es −7.305 s. |
-| Verificación del bloque | Dos ejecuciones de `uv run --script backend/pitwall/datos/consolidar_monza_2024.py` generaron CSV idénticos. Se comprobaron el orden final y los 20 tiempos FIA al milisegundo. Pasaron las 17 pruebas de Python. |
-| Primer paso en la otra PC | En el CSV completo, etiquetar vueltas de salida, entrada y salida de pits, tráfico y neutralizaciones. Reservar tandas completas por piloto antes de ajustar los ritmos de 4B. |
-| Limitaciones de los datos | Faltan tres S1 y la duración detenida de las 30 paradas. La diferencia documental de Ricciardo se detalla abajo. |
+| Verificación del bloque | Dos ejecuciones de `python -m backend.pitwall.validar_ritmo` con las dependencias del proyecto produjeron los mismos CSV. Se evaluaron 641 vueltas y pasaron las 19 pruebas de Python. |
+| Primer paso en la otra PC | Hito 4C. Usar el predictor seco para simular desde los cajones oficiales, aplicar por separado el coste de entrada y salida y comparar puestos y brechas con el 4A. Usar las etiquetas de tráfico para validar el efecto de seguir a otro coche. |
+| Limitaciones de los datos | Tsunoda carece de vueltas limpias. El blando sólo tiene una. Los cruces de sector aproximan el tráfico y el tiempo detenido en boxes sigue sin desglose para las 30 paradas. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
 
@@ -28,6 +28,30 @@ El archivo de vueltas contiene 1 008 pasos por meta y la vuelta 8 incompleta de 
 | Ricciardo | 5 s en la única parada, V11. Los comisarios registraron la espera y sancionaron el contacto prematuro del mecánico. | +15 s observados. Cruzó a 78.452 s y figura a 93.452 s. El documento 56 impone 10 s adicionales. Quedan 5 s de diferencia respecto de esa decisión por sí sola. | [Decisión 56](https://www.fia.com/sites/default/files/decision-document/2024%20Italian%20Grand%20Prix%20-%20Infringement%20-%20Car%203%20-%20Failing%20to%20serve%20time%20penalty%20correctly.pdf) y documento 63 |
 
 `sancion_en_parada_s` identifica los segundos nominales en la vuelta de entrada. El reloj por vuelta ya incluye el paso por boxes, aunque la parada física transcurra entre dos cruces. `ajuste_resultado_s` se aplica una vez al último cruce acreditado. Para reproducir el resultado histórico de Ricciardo se conserva el ajuste publicado de 15 s como excepción de esa carrera. El motivo administrativo de los 5 s de diferencia queda sin confirmar. Los seis doblados se comparan a 52 vueltas y Tsunoda a su último cruce acreditado, 10:36.669 en V7, con estado NC/DNF.
+
+## Ritmo individual en seco (4B)
+
+El [predictor](backend/pitwall/ritmo_seco.py) estima los segundos de S1, S2 y S3 para un piloto, compuesto, edad al comienzo de la vuelta y número de vuelta. Con NumPy instalado en el entorno de «Arrancar el muro de boxes», ejecutar desde la raíz:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.pitwall.ritmo_seco VER HARD 12 35 --semilla 42
+.\.venv\Scripts\python.exe -m backend.pitwall.validar_ritmo
+```
+
+**Selección.** Se procesan las 1 009 filas del 4A. Se etiquetan la salida, las 30 entradas y 30 salidas de boxes, la vuelta incompleta, los parciales ausentes, las vueltas eliminadas y las banderas azules. Como aproximación al tráfico, se ordenan los cruces de todos los coches en cada línea (incluidos doblados). Si el coche anterior cruzó alguna línea como máximo 1.000 s antes, se etiqueta la vuelta del seguidor. Se omite la meta en entradas a pits y el primer intermedio en salidas de pits al buscar proximidad. El umbral es un supuesto y puede pasar por alto tráfico entre líneas. Hay 311 vueltas con proximidad y 23 con bandera azul. Las etiquetas pueden coincidir. Las 133 muestras meteorológicas indican cero lluvia y el registro de control carece de neutralizaciones generales. El extracto local se regenera con `python backend/pitwall/datos/control_monza_2024.py`. [Dirección de carrera](https://api.openf1.org/v1/race_control?session_key=9590) · [Meteorología](https://api.openf1.org/v1/weather?session_key=9590).
+
+**Ajuste.** Cada sector tiene su propia regresión con fase de carrera, compuesto y pendiente por edad. Los efectos de equipo y los ajustes individuales de ritmo, compuesto y desgaste se regularizan hacia los de la parrilla. Se reduce el peso de vueltas con residuos grandes. Con escasos datos, el piloto hereda información del equipo y del conjunto. La edad y el avance de la carrera covarían dentro de cada tanda: la pendiente estimada sirve para predecir y por sí sola no identifica un desgaste físico. Para simular, se sortean juntos los tres residuos de una vuelta de entrenamiento, centrados en su grupo. Se busca piloto y compuesto, luego equipo y compuesto, luego compuesto de la parrilla. Con menos de cinco muestras en esos grupos se usa el conjunto completo. La simulación de pista libre usa su propio generador NumPy con semilla.
+
+**Validación por tanda.** Se retira por turno cada una de las 50 tandas de un piloto antes de ajustar coeficientes, calcular la mediana de referencia o seleccionar residuos. Cada vuelta limpia recibe una predicción fuera de muestra. Las tandas sin vueltas limpias siguen en el inventario. Es una validación retrospectiva dentro de esta carrera, que permite entrenar con otras tandas posteriores. Para uso en el motor, `ajustar()` vuelve a entrenar con todas las vueltas limpias. En [vueltas.csv](ejemplos/ritmo_monza_2024/vueltas.csv) constan cada exclusión, la distancia temporal mínima, las muestras disponibles para el piloto y compuesto del caso y sus predicciones. [errores.csv](ejemplos/ritmo_monza_2024/errores.csv) informa MAE y sesgo (estimado menos real) por sector, MAE de vuelta, medianas y desviaciones de los tiempos reales y del ritmo esperado. La referencia usa las medianas por sector y compuesto del entrenamiento o las medianas de la parrilla si falta el compuesto.
+
+| Muestra reservada | Vueltas limpias | MAE de vuelta | MAE de la referencia |
+|---|---:|---:|---:|
+| Toda la parrilla | 641 | 0.335 s | 0.969 s |
+| Duro | 500 | 0.329 s | 0.990 s |
+| Medio | 140 | 0.357 s | 0.887 s |
+| Blando | 1 | 0.618 s | 2.332 s |
+
+Los errores medios absolutos por sector son 0.096, 0.164 y 0.161 s. Verstappen registra 0.289 s de error por vuelta sobre 41 observaciones. Zhou llega a 0.487 s en 33 vueltas y el modelo subestima su S2 y S3. En Magnussen, la dispersión de las vueltas esperadas (0.333 s) es menor que la observada (0.731 s). La estimación central suaviza variación dentro de las tandas. Conviene revisar estos pilotos al incorporar tráfico. La única vuelta limpia de blando pertenece a Stroll: al reservar esa tanda se usa el efecto del medio. La estimación de Tsunoda utiliza el equipo y la parrilla; su historial no permite medir un error individual de pista libre.
 
 ## Monza 2024 · una parada frente a dos
 
