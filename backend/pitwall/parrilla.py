@@ -11,6 +11,7 @@ from statistics import median
 
 import numpy as np
 
+from .fiabilidad import estimar_por_coche
 from .orden_monza import milisegundos
 from .ritmo_seco import DATOS, ajustar
 
@@ -33,7 +34,14 @@ EQUIPOS = {
     "Red Bull Racing Honda RBPT": "red-bull",
     "Williams Mercedes": "williams",
 }
-MODOS_FIABILIDAD = ("parrilla", "equipos", "sin_fallas", *sorted(EQUIPOS.values()))
+FIABILIDAD_PREDETERMINADA = "coches"
+MODOS_FIABILIDAD = (
+    FIABILIDAD_PREDETERMINADA,
+    "parrilla",
+    "equipos",
+    "sin_fallas",
+    *sorted(EQUIPOS.values()),
+)
 
 
 def tasas_fiabilidad():
@@ -43,7 +51,16 @@ def tasas_fiabilidad():
     }
 
 
-def riesgos_por_piloto(coches, modo, tasas):
+def perfiles_mecanicos(coches):
+    equipos = {p: EQUIPOS[filas[0]["equipo"]] for p, filas in coches.items()}
+    return estimar_por_coche(equipos, cargar("fiabilidad_2024/participaciones.csv"))
+
+
+def riesgos_por_piloto(coches, modo, tasas, perfiles=None):
+    if modo == "coches":
+        if perfiles is None:
+            perfiles = perfiles_mecanicos(coches)
+        return {p: perfiles[p]["p_averia_estimada"] for p in coches}
     if modo == "sin_fallas":
         return dict.fromkeys(coches, 0.0)
     if modo == "equipos":
@@ -192,6 +209,8 @@ def inversiones(antes, ahora, vuelta, sector):
 
 def carrera(coches, ajustes, modelo, perdidas, simular, riesgos=None, semilla=42):
     caminos, retiros = {}, {}
+    if simular and riesgos is None:
+        riesgos = riesgos_por_piloto(coches, FIABILIDAD_PREDETERMINADA, {})
     for piloto, filas in coches.items():
         # Cada dorsal conserva su secuencia al comparar tasas con la misma semilla.
         rng = (
@@ -303,12 +322,13 @@ def carrera_con_tasa_comun(semilla):
 
 
 @lru_cache(maxsize=3)
-def comparar(fiabilidad="parrilla", semilla=42):
+def comparar(fiabilidad=FIABILIDAD_PREDETERMINADA, semilla=42):
     if not 0 <= semilla <= 2**32 - 1:
         raise ValueError("Semilla fuera de rango.")
     coches, ajustes, modelo, perdidas, oficial, observado = referencia()
     tasas = tasas_fiabilidad()
-    riesgos = riesgos_por_piloto(coches, fiabilidad, tasas)
+    perfiles = perfiles_mecanicos(coches)
+    riesgos = riesgos_por_piloto(coches, fiabilidad, tasas, perfiles)
     comun = carrera_con_tasa_comun(semilla)
     simulado = (
         comun
@@ -329,8 +349,11 @@ def comparar(fiabilidad="parrilla", semilla=42):
         resumen.append(
             dict(
                 piloto=p,
+                dorsal=int(coches[p][0]["dorsal"]),
                 equipo=coches[p][0]["equipo"],
+                **perfiles[p],
                 p_por_vuelta=riesgos[p],
+                fiabilidad_por_vuelta=1 - riesgos[p],
                 causa_retiro_sim=b["causa_retiro"],
                 vuelta_retiro_sim=b["vuelta_retiro"],
                 puesto_tasa_comun=comun["resultado"][p]["puesto"],
@@ -370,7 +393,7 @@ def main():
     )
     parser.add_argument(
         "--fiabilidad",
-        default="parrilla",
+        default=FIABILIDAD_PREDETERMINADA,
         choices=MODOS_FIABILIDAD,
     )
     parser.add_argument("--semilla", type=int, default=42)

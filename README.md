@@ -6,12 +6,12 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 4 de diciembre de 2026 |
 |---|---|
-| Etapa | 4C.1 completado. La fiabilidad mecánica de 4D ya actúa sobre el reloj simulado de los 20 coches en seco. El clima sigue como escenario secundario. |
-| Disponible | [Reloj y transición de Markov](backend/pitwall/parrilla.py), [tasas de F1DB](backend/pitwall/datos/fiabilidad_2024/por_equipo.csv), [API](backend/pitwall/api.py) y [selector en el muro](web/app/monza/parrilla/page.tsx). |
-| Cómo comprobar el prototipo | Abrir el [reloj de parrilla](http://127.0.0.1:3000/monza/parrilla), elegir **Cada coche con la tasa de su equipo**, conservar la semilla **42** y aplicar. LEC aparece en V35/S3 y desaparece en V36/S1. La clasificación muestra su avería y el P3 que habría conseguido con la tasa común. |
-| Verificación del bloque | Pasaron las 29 pruebas de Python, la compilación de Next.js y las 7 pruebas de navegador. Las [pruebas del reloj](backend/tests/test_parrilla.py) verifican los 1 008 pasos por meta de 4A, riesgo cero, retiros antes de S1 y de una parada prevista, y la bandera de un doblado. La [prueba web de Monza](web/tests/monza.spec.ts) reproduce el caso de LEC. |
+| Etapa | 4C.1 completado. En 4D cada uno de los 20 coches usa por defecto su propia estimación de riesgo mecánico. El clima sigue como escenario secundario. |
+| Disponible | [Estimación por inscripción](backend/pitwall/fiabilidad.py), [datos de calibración](backend/pitwall/datos/fiabilidad_2024/participaciones.csv), [reloj de Markov](backend/pitwall/parrilla.py), [API](backend/pitwall/api.py) y [selector en el muro](web/app/monza/parrilla/page.tsx). |
+| Cómo comprobar el prototipo | Abrir el [reloj de parrilla](http://127.0.0.1:3000/monza/parrilla) con la semilla inicial 42. En la clasificación, Ferrari #16 (LEC) tiene 0.0700 % de avería por vuelta y Ferrari #55 (SAI) 0.0404 %. Ambos llegan a V35/S3. En V36/S1 continúa SAI y LEC ya está retirado. |
+| Verificación del bloque | Pasaron 31 pruebas de Python, la compilación de Next.js y 7 pruebas de navegador. Las [pruebas del reloj](backend/tests/test_parrilla.py) comprueban el cálculo de los dos Ferrari, el debut de COL, la independencia entre compañeros y el corte tras el retiro. La [prueba web](web/tests/monza.spec.ts) verifica el modo inicial, los porcentajes y los cruces de ambos coches. |
 | Primer paso en la otra PC | Validar la fiabilidad fuera de muestra con F1DB desde Monza 2024 hasta fin de temporada. Conservar las tasas previas y comparar averías esperadas y observadas por carrera. También quedan pendientes el tráfico y los adelantamientos de 4C.2, y los incidentes Poisson del reloj de Monza. Sin bloqueos para retomar. |
-| Limitaciones de los datos | Nueve averías terminales en la muestra. La duración de una degradación previa y su efecto sobre el ritmo requieren evidencia adicional. La vuelta exacta de falla se aproxima a partir de las vueltas completadas. |
+| Limitaciones de los datos | La muestra reúne nueve averías terminales. F1DB identifica al piloto y al constructor por carrera. El número de serie del chasis, el estado de sus componentes y la vuelta exacta de avería quedan fuera de estos registros. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
 
@@ -262,19 +262,25 @@ Hay **299 registros, 298 salidas, 17 104 vueltas completadas y 9 averías**, con
 
 **Fiabilidad en el reloj de Monza.** Al iniciar cada vuelta, antes de S1, cada piloto activo se retira con probabilidad `p` o sigue con probabilidad `1 − p`. El retiro termina su cronometraje. Se conservan el último sector, el acumulado y las vueltas completas incluso si el piloto se retira en la salida con cero cruces. La clasificación indica la causa y la vuelta de abandono. En esta versión los retirados figuran como NC, incluidos los retiros tardíos. TSU mantiene su abandono histórico al comenzar V8 si sigue en carrera hasta ese punto.
 
-| Opción del reloj simulado | Riesgo mecánico por coche-vuelta |
-|---|---|
-| `parrilla` (predeterminada) | Los 20 coches usan la estimación conjunta de 9/17 113. |
-| `equipos` | Cada piloto usa la estimación de su constructor. |
-| Un equipo, por ejemplo `ferrari` | Toda la parrilla usa la tasa de ese constructor para medir el efecto de cambiar sólo el riesgo. |
-| `sin_fallas` | Riesgo mecánico cero para reproducir la corrida seca de 4C.1. |
+**Cómo se estima la fiabilidad de cada coche.** Se identifica la inscripción por piloto y constructor. Para cada una, `F` cuenta sus averías y `N` sus vueltas en riesgo antes de Monza. Con sólo nueve averías en total, una tasa cruda de cero resultaría demasiado concluyente. Se combinan tres grupos disjuntos: la inscripción, las demás inscripciones del mismo constructor (incluidos sustitutos) y el resto de constructores. El peso de regularización elegido es `K = 849` vueltas, la mediana de exposición de las inscripciones con historial. Este peso es un supuesto del modelo pendiente de validación fuera de muestra.
 
-La semilla y el dorsal determinan los sorteos de cada piloto. Mantener la semilla conserva esos sorteos al cambiar de tasa. El muro muestra al lado el resultado con la tasa de parrilla para esa misma semilla. Con **42**, LEC termina P3 con la tasa común. Con las tasas propias, sufre una avería al comenzar V36 y conserva 35 vueltas y 105 sectores.
+1. Calcular la tasa del resto de constructores, `p_resto = F_resto / N_resto`.
+2. Estimar la referencia del coche dentro de su equipo, `p_ref = (F_compañeros + K × p_resto) / (N_compañeros + K)`.
+3. Estimar el abandono mecánico por vuelta, `p_coche = (F + K × p_ref) / (N + K)`. La fiabilidad por vuelta es `1 − p_coche`. Para COL, que llega a Monza con cero vueltas previas, la fórmula devuelve directamente la referencia de Williams. Cada dorsal conserva su propia secuencia aleatoria.
+
+| Modo | Riesgo mecánico por coche-vuelta |
+|---|---|
+| `coches` (predeterminado en web, API y CLI) | Cada coche usa su historial previo con el constructor y la regularización descrita arriba. |
+| `equipos` | Comparación con la tasa cruda de cada constructor, compartida entre compañeros. |
+| `sin_fallas` | Riesgo mecánico cero para reproducir la corrida seca de 4C.1. |
+| `parrilla` o el identificador de un equipo | Escenarios de referencia reproducibles por API o CLI. Aplican a todos la tasa común de 9/17 113 o la del constructor indicado. |
+
+El muro abre el reloj simulado y muestra para cada dorsal el constructor, su historial, las probabilidades aplicadas y el resultado con la referencia de parrilla para la misma semilla. Con **42**, LEC termina P3 en la referencia. Con su tasa propia sufre una avería al comenzar V36, tras 35 vueltas y 105 sectores, y SAI termina P3. La CLI exporta la misma información en `clasificacion.csv`.
 
 Con el entorno de Python instalado, estos comandos reproducen la comparación desde la raíz. La API acepta los mismos parámetros, por ejemplo `GET /api/parrilla?fiabilidad=equipos&semilla=42`.
 
 ```powershell
-.\.venv\Scripts\python.exe -m backend.pitwall.parrilla --semilla 42 --destino corridas/parrilla-42
+.\.venv\Scripts\python.exe -m backend.pitwall.parrilla --semilla 42 --destino corridas/coches-42
 .\.venv\Scripts\python.exe -m backend.pitwall.parrilla --fiabilidad equipos --semilla 42 --destino corridas/equipos-42
 ```
 

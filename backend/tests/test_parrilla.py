@@ -88,7 +88,7 @@ class ParrillaTest(unittest.TestCase):
     def test_tasa_comun_y_todas_las_tasas_de_equipo(self):
         from backend.pitwall.parrilla import EQUIPOS, riesgos_por_piloto, referencia
 
-        base = comparar()
+        base = comparar("parrilla")
         self.assertEqual(base["fiabilidad"], "parrilla")
         self.assertTrue(
             all(
@@ -113,8 +113,51 @@ class ParrillaTest(unittest.TestCase):
             )
         self.assertEqual(comparar("mclaren", 777)["simulado"], self.datos["simulado"])
 
+    def test_cada_inscripcion_usa_su_historial_y_el_de_su_constructor(self):
+        datos = comparar()
+        self.assertEqual(datos["fiabilidad"], "coches")
+        filas = {f["piloto"]: f for f in datos["comparacion"]}
+        self.assertEqual(len({f["dorsal"] for f in filas.values()}), 20)
+        for f in filas.values():
+            self.assertGreater(f["p_por_vuelta"], 0)
+            self.assertAlmostEqual(f["fiabilidad_por_vuelta"] + f["p_por_vuelta"], 1)
+        # Ferrari incluye a Bearman en el historial del constructor.
+        for piloto, fallas, vueltas in [("LEC", 1, 887), ("SAI", 0, 849)]:
+            f = filas[piloto]
+            self.assertEqual(
+                (f["fallas_previas"], f["vueltas_en_riesgo_previas"]), (fallas, vueltas)
+            )
+            resto = (9 - 1) / (17113 - 1786)
+            constructor = (1 - fallas + 849 * resto) / (1786 - vueltas + 849)
+            p = (fallas + 849 * constructor) / (vueltas + 849)
+            self.assertAlmostEqual(f["p_por_vuelta"], p)
+        self.assertGreater(filas["LEC"]["p_por_vuelta"], filas["SAI"]["p_por_vuelta"])
+
+        # Colapinto debuta sin heredar como propias las vueltas de Sargeant.
+        col = filas["COL"]
+        self.assertEqual(
+            (col["fallas_previas"], col["vueltas_en_riesgo_previas"]), (0, 0)
+        )
+        self.assertAlmostEqual(
+            col["p_por_vuelta"], (849 * 9 / (17113 - 1596)) / (1596 + 849)
+        )
+
+    def test_riesgo_individual_no_modifica_los_sorteos_del_companero(self):
+        from backend.pitwall.parrilla import carrera, referencia, perfiles_mecanicos
+
+        coches, ajustes, modelo, perdidas, _, _ = referencia()
+        riesgos = {
+            p: f["p_averia_estimada"] for p, f in perfiles_mecanicos(coches).items()
+        }
+        habitual = comparar()["simulado"]
+        riesgos["SAI"] = 1
+        variante = carrera(coches, ajustes, modelo, perdidas, True, riesgos, 42)
+        self.assertEqual(variante["resultado"]["SAI"]["vuelta_retiro"], 1)
+        self.assertIsNone(habitual["resultado"]["SAI"]["vuelta_retiro"])
+        self.assertEqual(variante["resultado"]["LEC"], habitual["resultado"]["LEC"])
+
     def test_retiro_absorbente_con_tasa_real(self):
-        reloj = comparar("equipos", 42)["simulado"]
+        reloj = comparar()["simulado"]
         lec = reloj["resultado"]["LEC"]
         self.assertEqual(
             (lec["causa_retiro"], lec["vuelta_retiro"], lec["vueltas"]),
