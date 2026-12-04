@@ -31,3 +31,16 @@ test("Monza conserva los parciales reales y recalcula las dos estrategias", asyn
   await expect(page.getByText(/B \(16, 30\)/)).toBeVisible();
   await expect(page.getByText("-7.305 s")).toHaveCount(0);
 });
+
+test("el reloj distingue un ciclo de pits de una inversión en pista", async ({ page }) => {
+  await page.goto("/monza");
+  await page.getByRole("link", { name: "Reloj de parrilla" }).click();
+  await expect(page.getByText("Ciclo de pits · PER quedó por delante de VER")).toBeVisible();
+  await page.getByRole("slider").fill("4");
+  await expect(page.getByText("En pista · OCO quedó por delante de TSU")).toBeVisible();
+  await page.getByRole("combobox", { name: /Reloj/ }).selectOption("simulado");
+  await page.getByRole("slider").fill("159");
+  const orden = page.getByRole("table").first().getByRole("row");
+  await expect(orden.nth(1)).toContainText("NOR");
+  await expect(page.getByText("Retirado · V7").first()).toBeVisible();
+});

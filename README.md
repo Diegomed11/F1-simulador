@@ -6,12 +6,12 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 3 de diciembre de 2026 |
 |---|---|
-| Etapa | **4C en preparación.** Ya se pueden auditar inversiones de orden por sector. La carrera simulada con tráfico, fallas y decisiones de equipo es trabajo pendiente. |
-| Disponible | [Modelo de ritmo](backend/pitwall/ritmo_seco.py), [predicciones por vuelta y etiquetas](ejemplos/ritmo_monza_2024/vueltas.csv) y [errores por piloto, sector y compuesto](ejemplos/ritmo_monza_2024/errores.csv). La pantalla de una frente a dos paradas sigue usando el experimento de cuatro pilotos. |
-| Cómo comprobar el prototipo | Seguir «Arrancar el muro de boxes», abrir Monza 2024 y comparar 15 frente a 16 y 38. El resultado de referencia A − B es −7.305 s. |
-| Verificación del bloque | El [análisis de cruces](backend/pitwall/orden_monza.py) reproduce 37 inversiones en 545 observaciones próximas fuera de vueltas de pits. Se probó además el intercambio VER/PER en V22. Pasaron las 21 pruebas de Python. |
-| Primer paso en la otra PC | Implementar el reloj de 20 coches de 4C.1 y comprobarlo en seco con las paradas históricas. Usar los casos de V2 y V22 del [diseño de carrera](#diseño-de-carrera-para-los-hitos-4c-a-4e) como pruebas de atribución. |
-| Limitaciones de los datos | Tsunoda carece de vueltas limpias. El blando sólo tiene una. Los cruces de sector aproximan el tráfico y el tiempo detenido en boxes sigue sin desglose para las 30 paradas. |
+| Etapa | **4C.1 completado.** Reloj por sector de los 20 pilotos y 30 paradas en seco. El próximo bloque es 4C.2, tráfico y adelantamientos. |
+| Disponible | [Reloj local de parrilla](http://127.0.0.1:3000/monza/parrilla), [motor](backend/pitwall/parrilla.py) y [comparación completa](ejemplos/parrilla_monza_2024/clasificacion.csv). |
+| Cómo comprobar el prototipo | Desde Monza 2024, abrir **Reloj de parrilla**. En V22/S3, observar el cambio PER/VER durante la entrada a pits. En V2/S1, observar OCO/TSU en pista. Alternar los dos relojes para comparar los resultados. |
+| Verificación del bloque | Compilación de producción, 24 pruebas de Python y 6 de integración. Los 1 008 pasos históricos por meta coinciden con el acumulado 4A al milisegundo. Ambos relojes registran 30 entradas y las 30 salidas con su compuesto. |
+| Primer paso en la otra PC | 4C.2: comparar las inversiones en pista del reloj libre con la muestra de parejas próximas. Introducir la restricción de seguimiento y validar sobre bloques de vueltas reservados. |
+| Limitaciones de los datos | La vuelta 1 observada y el retiro de TSU tras V7 están fijados en ambos relojes. El simulado usa ritmo esperado de pista libre. La duración estacionaria de las paradas queda sin desglose. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
 
@@ -212,6 +212,20 @@ En una vuelta con parada, seguir el sector 3 hasta `Entrada_Pits`, tomar `Ruta_P
 Python conservará por coche la distancia completada (vuelta y sector), el tiempo de paso, el compuesto y su edad, el estado mecánico y la disponibilidad del box. La decisión de parar se toma al abrir la vuelta y se ejecuta al final. En cada sector se calcula primero el tiempo en pista libre con 4B; después se resuelven tráfico y eventos hasta el próximo cruce. Los coches doblados continúan sobre la misma pista y pueden estorbar. Un cambio de puesto deportivo exige comparar distancia de carrera equivalente. Al retirarse, un coche conserva su último cruce. Las sanciones de clasificación se aplican una vez en meta según el 4A.
 
 Primera corrida: salida y estrategias históricas, seco, sin averías aleatorias. En reproducción de datos, respetar el abandono observado de Tsunoda. En simulación, registrar por separado una retirada guionizada si se usa para contrastar aquel caso. Para las entradas y salidas, estimar la pérdida neta con respecto al ritmo libre en ambos lados de la parada. El tiempo completo en carril incluye un tramo que el coche habría recorrido también en pista. Las sanciones servidas y las colas deben llevar su propia etiqueta antes de calibrar una parada normal.
+
+**Uso del reloj implementado.** En el [muro local](http://127.0.0.1:3000/monza/parrilla), seleccionar reloj, vuelta y sector. La tabla ordena a los pilotos al pasar por la misma línea y muestra el acumulado desde la salida y la brecha con el primero que cruzó. Para exportar desde la raíz:
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.pitwall.parrilla --destino corridas/4c1
+```
+
+El comando escribe cinco CSV: la clasificación comparada y, para cada reloj, los cruces en orden cronológico y los cambios entre líneas. La API expone los mismos datos en `GET /api/parrilla`. Se usan milisegundos enteros. El S1 del reloj observado se obtiene restando S2 y S3 a la duración de vuelta 4A. Así se incorpora la salida FIA y se pueden situar los tres cruces con S1 ausente en OpenF1. Esos S1 son derivados.
+
+**Corrida seca 4C.1.** Se fijan la primera vuelta observada desde los cajones, los juegos históricos con su edad, las 30 vueltas de entrada y sus tiempos de carril. Desde V2, el reloj simulado usa la predicción central de 4B. La pérdida en S3 de entrada es la mediana del exceso sobre el ritmo libre (+4.626 s). En S1 de salida se aplica el tiempo de carril de esa parada menos 4.318 s, mediana del exceso de salida descontando el carril. Los dos ajustes se estiman excluyendo las paradas con sanción servida. La duración histórica del carril conserva cualquier espera que haya ocurrido, con 5 s nominales identificados para RIC y 10 s para HUL. El ajuste final separado conserva el tratamiento documentado en 4A. La bandera cae cuando el primer coche completa V53 y cada coche activo termina en su siguiente cruce de meta. Los doblados pueden prolongar su último juego si la simulación lo exige. TSU termina su registro en V7 por retiro histórico guionizado.
+
+**Resultado.** El reloj observado reproduce las 1 008 vueltas acreditadas, la clasificación y los tiempos oficiales. En el simulado ganan en orden NOR, PIA (+0.860 s) y LEC (+5.977 s); en 4A fueron LEC, PIA (+2.664 s) y NOR (+6.153 s). Coinciden 11 de 19 puestos clasificados, las seis distancias de 52 vueltas y el NC de TSU. El error absoluto medio de brecha es 3.693 s entre los 13 coches que completan 53 vueltas en ambas corridas. Las brechas en segundos son relativas al ganador de cada corrida. Para los doblados, la brecha oficial se expresa en vueltas y el CSV conserva el tiempo total en ambos relojes. Esta comparación usa la misma carrera de calibración y evalúa la combinación de ritmo libre y pits.
+
+**Atribución.** Se compara toda pareja con dos cruces consecutivos a la misma distancia. El contexto es salida en el primer sector desde los cajones, pits si alguno recorre S3 de entrada o S1 de salida, y pista en el resto. El sector 0 identifica una inversión entre el orden de llegada y el resultado sancionado. Las diferencias por retirada se consultan en el último cruce del piloto. Los empates al milisegundo se excluyen del recuento. El reloj histórico registra 52 inversiones en pista, 148 durante pits, 6 en la salida y 2 por clasificación; el simulado registra 63, 163, 6 y 2. Se cuentan inversiones por pareja, incluso cuando se ganan varios puestos entre dos líneas. Son atribuciones por contexto de cronometraje. La cifra de 37 del análisis de proximidad de 4C.2 usa otro denominador y un filtro de pits más amplio.
 
 ### 4C.2 · Alcances y adelantamientos
 

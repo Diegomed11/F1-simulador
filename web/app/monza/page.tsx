@@ -28,7 +28,7 @@ export default function Monza() {
   const vueltaIdx = vuelta - 1;
   return <>
     <header className="cabecera"><div className="cab-interior"><a className="marca" href="/"><i /><b>PitWall</b></a>
-      <nav><a href="/">Muro de boxes</a></nav></div></header>
+      <nav><a href="/monza/parrilla">Reloj de parrilla</a><a href="/">Muro de boxes</a></nav></div></header>
     <main className="monza">
       <div><p className="circuito">GP de Italia · 1 septiembre 2024</p><h1>Monza 2024</h1></div>
       <Circuito />

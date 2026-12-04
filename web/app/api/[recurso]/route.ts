@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 type Contexto = { params: Promise<{ recurso: string }> };
 const metodos: Record<string, string> = {
   monza: "POST",
+  parrilla: "GET",
   referencia: "GET",
   carreras: "POST",
   vueltas: "POST",

@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .monza import comparar_monza
+from .parrilla import comparar as comparar_parrilla
 from .estado import PuntoGuardado, leer_punto
 from .montecarlo import comparar, resumir
 from .simulacion import (
@@ -127,3 +128,8 @@ def monza(plan: PlanMonza):
         return comparar_monza(plan.una, plan.primera, plan.segunda)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/parrilla")
+def parrilla_monza():
+    return comparar_parrilla()
