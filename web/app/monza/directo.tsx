@@ -3,15 +3,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pedir } from "../pitwall";
 import Repeticion from "./repeticion";
-import type { Cruce, Inscrito } from "./trayectorias";
+import { equiposCortos } from "./rotulos-coche";
+import { cruceActual, type Cruce, type Inscrito } from "./trayectorias";
 import "./monza.css";
 
-type Coche = Inscrito & { inicial: string; salida: number[] };
+type Coche = Inscrito & {
+  inicial: string;
+  salida: number[];
+  historico?: {
+    puesto: number | null;
+    paradas: number[];
+    tandas: { compuesto: string; vueltas: number }[];
+  };
+};
 type Aviso = {
   reloj_ms: number;
   tipo: string;
   titulo: string;
   detalle: string;
+  piloto?: string | null;
 };
 type Orden = {
   piloto: string;
@@ -41,16 +51,6 @@ const gomas = {
   INTERMEDIATE: "Intermedios",
   SEGUIR: "Seguir en pista",
 };
-const equipos: Record<string, string> = {
-  "McLaren Mercedes": "McLaren",
-  "Red Bull Racing Honda RBPT": "Red Bull",
-  "Aston Martin Aramco Mercedes": "Aston Martin",
-  "Alpine Renault": "Alpine",
-  "Haas Ferrari": "Haas",
-  "RB Honda RBPT": "RB",
-  "Williams Mercedes": "Williams",
-  "Kick Sauber Ferrari": "Kick Sauber",
-};
 const minuto = (ms: number) =>
   Math.floor(ms / 60000) +
   ":" +
@@ -70,6 +70,8 @@ export default function Directo() {
     [fallo, setFallo] = useState(""),
     [intento, setIntento] = useState(0);
   const enviando = useRef(false);
+  const compuestoRadio = useRef<HTMLSelectElement>(null);
+  const [foco, setFoco] = useState<{ piloto: string; id: number }>();
   const reloj = useRef(0),
     limiteOrden = useRef(Infinity);
   useEffect(() => {
@@ -109,8 +111,22 @@ export default function Directo() {
   const ultimo = mensajes[0],
     final = carrera?.resultado[coche],
     terminado = final && tiempo >= final.pista_ms;
+  const impactos = useMemo(
+    () =>
+      carrera?.avisos.flatMap((a) =>
+        a.tipo === "choque" && a.piloto
+          ? [{ piloto: a.piloto, reloj_ms: a.reloj_ms }]
+          : [],
+      ),
+    [carrera],
+  );
   const finCarrera = carrera && tiempo >= carrera.cruces.at(-1)!.reloj_ms;
   const plan = carrera?.ordenes.filter((o) => o.piloto === coche).at(-1);
+  const pasosRadio = useMemo(
+    () => carrera?.cruces.filter((c) => c.piloto === coche) ?? [],
+    [carrera, coche],
+  );
+  const cruceRadio = pasosRadio[cruceActual(pasosRadio, tiempo + 0.001) - 1];
   async function enviar(inicio: boolean) {
     if (enviando.current) return;
     enviando.current = true;
@@ -121,6 +137,7 @@ export default function Directo() {
         const nueva = await pedir<Carrera>("iniciar-monza", { piloto, ambito });
         setCoche(piloto);
         setVuelta("");
+        setFoco(undefined);
         setTiempo(0);
         setCarrera(nueva);
       } else if (carrera) {
@@ -177,7 +194,7 @@ export default function Directo() {
               ? "BANDERA VERDE"
               : "ANTES DE LA SALIDA"}
         </small>
-        <b>
+        <b key={(ultimo?.reloj_ms ?? "salida") + "-" + (ultimo?.titulo ?? "")}>
           {ultimo?.titulo ??
             (carrera ? "Carrera en marcha" : "Parrilla formada")}
         </b>
@@ -187,12 +204,28 @@ export default function Directo() {
               ? "La salida está en curso."
               : "Elige a quién dirigir y da la salida.")}
         </p>
+        {ultimo?.piloto &&
+          ["choque", "averia", "retiro"].includes(ultimo.tipo) &&
+          tiempo - ultimo.reloj_ms < 11000 && (
+            <button
+              className="seguir-aviso"
+              onClick={() =>
+                setFoco({ piloto: ultimo.piloto!, id: Date.now() })
+              }
+            >
+              Ver a {ultimo.piloto} en pista
+            </button>
+          )}
       </div>
       {!carrera || finCarrera ? (
         <div className="opciones-muro">
           <label>
             Dirigir
-            <select value={ambito} onChange={(e) => setAmbito(e.target.value)}>
+            <select
+              aria-label="Dirigir"
+              value={ambito}
+              onChange={(e) => setAmbito(e.target.value)}
+            >
               <option value="piloto">Un piloto</option>
               <option value="equipo">Un equipo</option>
             </select>
@@ -200,6 +233,7 @@ export default function Directo() {
           <label>
             {ambito === "equipo" ? "Equipo" : "Piloto"}
             <select
+              aria-label={ambito === "equipo" ? "Equipo" : "Piloto"}
               value={piloto}
               onChange={(e) => {
                 setPiloto(e.target.value);
@@ -217,7 +251,7 @@ export default function Directo() {
                 .map((p) => (
                   <option key={p.piloto} value={p.piloto}>
                     {ambito === "piloto" ? p.piloto + " · " : ""}
-                    {equipos[p.equipo] ?? p.equipo}
+                    {equiposCortos[p.equipo] ?? p.equipo}
                   </option>
                 ))}
             </select>
@@ -225,6 +259,52 @@ export default function Directo() {
           <p className="plan-radio">
             Plan de salida <b>V15 · Duros</b>
           </p>
+          {!carrera && seleccionado?.historico && (
+            <section
+              className="historico-monza"
+              aria-label="Referencia histórica del piloto"
+            >
+              <h3>
+                Monza 2024 <span>{seleccionado.piloto}</span>
+              </h3>
+              <dl>
+                <div>
+                  <dt>Parrilla</dt>
+                  <dd>P{seleccionado.cajon}</dd>
+                </div>
+                <div>
+                  <dt>Resultado real</dt>
+                  <dd>{posicion(seleccionado.historico.puesto)}</dd>
+                </div>
+              </dl>
+              <div className="banda-tandas" aria-hidden="true">
+                {seleccionado.historico.tandas.map((t, i) => (
+                  <i
+                    key={i}
+                    data-goma={t.compuesto}
+                    style={{ flexGrow: t.vueltas }}
+                  />
+                ))}
+              </div>
+              <ol className="tandas-reales" aria-label="Tandas reales">
+                {seleccionado.historico.tandas.map((t, i) => (
+                  <li key={i}>
+                    <i data-goma={t.compuesto} />
+                    {gomas[t.compuesto as keyof typeof gomas]}{" "}
+                    <b>{t.vueltas} v</b>
+                  </li>
+                ))}
+              </ol>
+              <p className="plan-radio">
+                Paradas reales{" "}
+                <b>
+                  {seleccionado.historico.paradas
+                    .map((n) => "V" + n)
+                    .join(" · ") || "Sin parada"}
+                </b>
+              </p>
+            </section>
+          )}
         </div>
       ) : (
         <form
@@ -235,6 +315,22 @@ export default function Directo() {
           }}
         >
           <h3>Estrategia</h3>
+          {cruceRadio && (
+            <div className="goma-en-radio">
+              <span>
+                Último paso de {coche} · V{cruceRadio.vuelta} S
+                {cruceRadio.sector}
+              </span>
+              <strong>
+                <i data-goma={cruceRadio.compuesto} aria-hidden="true" />
+                {gomas[cruceRadio.compuesto as keyof typeof gomas]}
+              </strong>
+              <span>
+                {cruceRadio.edad ?? 0} vueltas de uso al iniciar V
+                {cruceRadio.vuelta}
+              </span>
+            </div>
+          )}
           <label>
             Coche a dirigir
             <select value={coche} onChange={(e) => setCoche(e.target.value)}>
@@ -247,7 +343,12 @@ export default function Directo() {
             <>
               <label>
                 Orden de boxes
-                <select value={goma} onChange={(e) => setGoma(e.target.value)}>
+                <select
+                  ref={compuestoRadio}
+                  aria-label="Orden de boxes"
+                  value={goma}
+                  onChange={(e) => setGoma(e.target.value)}
+                >
                   {Object.entries(gomas).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}
@@ -371,6 +472,8 @@ export default function Directo() {
             inscritos={parrilla}
             cruces={carrera?.cruces ?? salida}
             ambiente={carrera?.ambiente}
+            incidencias={carrera?.resultado}
+            impactos={impactos}
             pilotoInicial={piloto}
             directo={{
               semilla: carrera?.semilla ?? null,
@@ -380,10 +483,22 @@ export default function Directo() {
               reloj,
               limiteOrden,
               panel,
+              foco,
+              aviso: ultimo?.tipo === "orden" ? undefined : ultimo,
+              abrirEstrategia:
+                carrera && !terminado
+                  ? () => {
+                      compuestoRadio.current?.focus({ preventScroll: true });
+                      compuestoRadio.current?.scrollIntoView({
+                        block: "center",
+                        behavior: "instant",
+                      });
+                    }
+                  : undefined,
             }}
           />
         ) : (
-          <div className="cargando-monza" role="status">
+          <div className="cargando-monza entrada-parque" role="status">
             {fallo ? (
               <>
                 <p>{fallo}</p>
@@ -392,8 +507,14 @@ export default function Directo() {
                 </button>
               </>
             ) : (
-              "Preparando la parrilla de Monza…"
+              <b>Preparando la parrilla de Monza…</b>
             )}
+            <a
+              className="credito-mapa"
+              href="https://geoportale.agea.gov.it/legal-notes"
+            >
+              Ortofoto © AGEA 2024 · CC BY 4.0
+            </a>
           </div>
         )}
       </main>

@@ -4,7 +4,7 @@
 .monza figure { margin:0; }
 .monza figcaption,.monza footer { color:var(--muted); padding:.4rem 0; }
 .vista-monza { position:relative; height:clamp(220px,34vw,420px); overflow:hidden; border-radius:.5rem; background:#e9efe8; }
-.vista-monza span { position:absolute; inset:1rem; }
+.vista-monza > span[role=status] { position:absolute; inset:1rem; }
 .monza form { display:flex; align-items:end; flex-wrap:wrap; gap:1rem; margin:1rem 0; }
 .monza input[type=number] { max-width:9rem; }
 .monza input[type=range] { width:min(100%,32rem); }
@@ -147,3 +147,57 @@
  .transmision .torre li{flex:0 0 75px;height:32px}.transmision .torre button{grid-template-columns:2ch 3px 1fr;padding:.3rem;gap:.25rem}.transmision .torre button small{display:none}
  .transmision .ritmo-reloj{margin-left:0}.sala-monza .cab-gp h1{font-size:1.85rem;gap:.5rem}
 }
+.cine .exploracion canvas{touch-action:none;cursor:grab;display:block}.cine .exploracion canvas:active{cursor:grabbing}
+.cine .lienzo:focus-visible{outline:3px solid #d6ec9d;outline-offset:-4px}
+.cine .herramientas-mapa{position:absolute;right:12px;bottom:27px;display:grid;gap:4px;justify-items:end;color:#f7f9ef}
+.herramientas-mapa select,.botonera-mapa,.ayuda-mapa summary{background:#13272cef;border:1px solid #9bb1a67a;border-radius:5px;box-shadow:0 2px 9px #10191140;color:#f5f8ed}
+.herramientas-mapa select{padding:5px 7px;font:600 .85rem var(--body);max-width:165px;color-scheme:dark}
+.botonera-mapa{display:flex;align-items:center;padding:2px 3px;font:600 .88rem var(--display);font-variant-numeric:tabular-nums}
+.botonera-mapa button,.ayuda-mapa summary{width:32px;height:32px;min-height:0;padding:0;display:grid;place-items:center;font:500 1.38rem/1 var(--body);color:inherit}
+.botonera-mapa button{background:transparent;border:0;border-radius:3px}.botonera-mapa button:disabled{opacity:.38}.botonera-mapa button:hover:enabled{background:#426152}
+.botonera-mapa output{min-width:2.4ch;text-align:center;font-size:.79rem;color:#c6d4be}.botonera-mapa button:nth-last-child(3){border-left:1px solid #496259}
+.botonera-mapa .inclinacion{font:650 .82rem var(--display);letter-spacing:.02em}
+@media(pointer:coarse){.cine .botonera-mapa button{width:40px;height:43px}.cine .zonas-mapa select,.cine .interruptor-sectores{min-height:37px}}
+.cine .credito-mapa{position:absolute;bottom:4px;right:8px;background:#162422c9;color:#f5f8ef;font:500 10px/1.4 var(--body);padding:1px 4px;text-decoration:none}
+.cine .ayuda-mapa{position:absolute;right:12px;top:48px;color:white;z-index:2}.ayuda-mapa summary{list-style:none;cursor:pointer;float:right;width:25px;height:25px;font-size:.9rem;border-radius:50%}.ayuda-mapa summary::-webkit-details-marker{display:none}
+.ayuda-mapa p{clear:both;background:#13272cf2;max-width:230px;padding:10px;font:.85rem/1.4 var(--body);border-radius:4px}
+.cine:fullscreen{width:100vw;height:100dvh!important}
+.sala-monza .entrada-parque,.monza .cine[data-cargando]{background:#293e32 url('/vistas/parque-horizontal.webp') center/cover no-repeat;position:relative}
+.entrada-parque b,.cine[data-cargando]>span[role=status]{background:#182d2ee8;border-radius:4px;padding:.45rem .8rem;font:600 .96rem var(--body);color:#eff3e6}
+.cine[data-cargando]>span[role=status]{inset:auto auto 50% 50%;transform:translate(-50%,50%);white-space:nowrap}
+.cine[data-cargando] .lienzo{visibility:hidden}
+.entrada-parque .credito-mapa{position:absolute;bottom:4px;right:7px;background:#162422c9;color:#f5f8ef;font:500 10px/1.4 var(--body);padding:1px 4px}
+@media(max-width:620px){.sala-monza .entrada-parque,.monza .cine[data-cargando]{background-image:url('/vistas/parque-vertical.webp')}}
+.bandera-tv{display:inline-block;border-left:.35rem solid #f1bf42;color:#ffdc82;padding-left:.4rem;margin-right:.55rem}
+.orden-radio .seguir-aviso{justify-self:start;color:#f8e1b5;background:#292e2a;border:1px solid #8f8264;border-radius:3px;padding:.25rem .48rem;min-height:27px;font-size:.78rem}
+.aviso-circuito{display:none;position:absolute;left:50%;top:9px;transform:translateX(-50%);max-width:70%;border-left:3px solid #f4c66c;border-radius:3px;background:#172b2dee;color:#f5f6ec;padding:.42rem .68rem;font-size:.86rem}
+.aviso-circuito b{color:#e1c695;font:600 .67rem var(--display);letter-spacing:.05em;text-transform:uppercase;display:block}
+.aviso-circuito[data-pantalla=true]{display:block}
+.aviso-circuito button{display:block;margin-top:.22rem;background:transparent;color:#c8eba4;padding:0;min-height:24px;text-decoration:underline;text-underline-offset:3px;font-weight:650}
+@media(max-width:800px){.aviso-circuito{display:block;top:48px;max-width:min(80%,310px)}}
+.direccion-carrera .historico-monza{background:transparent;border:0;border-top:1px solid #486058;border-radius:0;margin-top:.55rem;padding:.7rem 0 0}
+.historico-monza h3{display:flex;align-items:baseline;justify-content:space-between}
+.historico-monza h3 span{color:#bdcbbd;font:600 .72rem var(--display);letter-spacing:.09em}
+.historico-monza dl{display:flex;gap:1.6rem;margin:.6rem 0 .7rem}
+.historico-monza dt{color:#bbc9be;font-size:.72rem}.historico-monza dd{margin:0;font:600 1.42rem/1.1 var(--display)}
+.banda-tandas{display:flex;gap:2px;height:5px;overflow:hidden;border-radius:2px}
+.historico-monza i[data-goma]{background:#edcf65}.historico-monza i[data-goma=HARD]{background:#e5ebe3}.historico-monza i[data-goma=SOFT]{background:#e98279}
+.historico-monza .tandas-reales{list-style:none;display:flex;flex-wrap:wrap;gap:.18rem .65rem;padding:0;margin:.4rem 0 .55rem}
+.tandas-reales li{display:flex;align-items:center;gap:.23rem;color:#d6e2d5;font-size:.74rem}
+.tandas-reales i{height:.46rem;width:.46rem;border-radius:50%}.tandas-reales b{font-weight:550}
+.goma-en-radio{display:grid;gap:.13rem;border-block:1px solid #45605a;padding:.4rem 0}
+.goma-en-radio span{color:#b5c8bc;font-size:.71rem}.goma-en-radio strong{display:flex;align-items:center;gap:.36rem;font:600 1.09rem var(--display)}
+.goma-en-radio i{display:inline-block;height:.83rem;width:.83rem;border:.20rem solid #eed85b;border-radius:50%;background:#273433}
+.goma-en-radio i[data-goma=HARD]{border-color:#f1f4ed}.goma-en-radio i[data-goma=INTERMEDIATE]{border-color:#58c37e}.goma-en-radio i[data-goma=SOFT]{border-color:#e46f68}
+@media(prefers-reduced-motion:no-preference){.orden-radio b{animation:radio-entrada .28s ease-out}@keyframes radio-entrada{from{opacity:.45;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
+.cine[data-ampliada]{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:100;max-height:none;border-radius:0}
+@media(max-width:620px){.cine .televisor{left:7px;top:8px;bottom:auto;font-size:.73rem}.cine .superficie-tv{top:8px;right:7px;font-size:.72rem}.cine .herramientas-mapa{right:7px;bottom:23px}.botonera-mapa button{width:36px;height:35px}}
+.cine .lienzo{position:relative}.lienzo .cartografia{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.lienzo:not(.exploracion) .cartografia{display:none}
+.zonas-mapa{display:flex;align-items:stretch;gap:4px}.zonas-mapa select{appearance:auto;cursor:pointer}
+.zonas-mapa .interruptor-sectores{display:flex;align-items:center;gap:5px;border:1px solid #9bb1a67a;border-radius:5px;padding:3px 8px;min-height:28px;font:600 .78rem var(--body);color:#eaf2e3;background:#14292def}
+.interruptor-sectores i{width:9px;height:9px;border:1px solid #a3b6a6;border-radius:50%}.interruptor-sectores[aria-pressed=true] i{background:conic-gradient(#ffbd70 0 33%,#62daca 33% 66%,#9cbcff 66%);border:0}
+.torre ol{position:relative}.torre button small{font-variant-numeric:tabular-nums}.torre button small[data-estado=PIT]{color:#ffd684}.torre button small[data-estado=RET]{color:#dca59c}
+.torre button small[data-cambio="1"]{color:#bde9a1}.torre button small[data-cambio="-1"]{color:#f2a282}
+.torre .modo-torre{display:inline-block;width:auto;height:auto;padding:2px 3px;white-space:nowrap;font-size:.65rem;font-weight:600;text-transform:uppercase;color:#c0d1c4;border:0}
+.atlas-monza .lienzo{position:relative;width:100%;height:100%}.atlas-monza canvas{display:block;touch-action:none}
+.atlas-monza .credito-mapa{position:absolute;bottom:6px;right:8px;padding:2px 5px;border-radius:2px;background:#152923d9;color:#fff;font-size:10px}

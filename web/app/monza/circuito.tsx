@@ -1,167 +1,205 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
+import * as T from "three";
+import { cargadorMonza } from "./escena-monza";
 import {
-  cargadorMonza,
-  encuadrarMapa,
-  ambienteParque,
-  capasParque,
-  mesaEstudio,
-} from "./escena-monza";
-import { leerRutas } from "./trayectorias";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+  explorarMonza,
+  destinos,
+  type Destino,
+  type MandoMapa,
+} from "./explorar-monza";
+import { prepararOrtofoto } from "./ortofoto";
+import { cargarRutas } from "./trayectorias";
+import { mapaLigero } from "./mapa-ligero";
 
 export default function Circuito() {
-  const host = useRef<HTMLDivElement>(null);
-  const [estado, setEstado] = useState("Cargando el circuito…");
-  const visitar = useRef<(nombre: string) => void>(() => {});
-  const [toma, setToma] = useState("Circuito completo");
+  const host = useRef<HTMLDivElement>(null),
+    mando = useRef<MandoMapa | null>(null);
+  const [estado, setEstado] = useState("Cargando el circuito…"),
+    [toma, setToma] = useState<Destino | "">("Todo Monza");
+  const [zoom, setZoom] = useState(1);
   useEffect(() => {
-    const panel = host.current!;
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
-    } catch {
-      setEstado("La vista 3D requiere WebGL. La comparación sigue disponible.");
-      return;
-    }
-    panel.appendChild(renderer.domElement);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#263d41");
-    const luz = ambienteParque(renderer, scene);
-    scene.add(mesaEstudio());
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 12000);
-    camera.position.set(4400, 5400, 800);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xc3ccbc, 2));
-    const sun = new THREE.DirectionalLight(0xfff3d6, 2);
-    sun.position.set(400, 1600, 500);
-    scene.add(sun);
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enablePan = false;
-    controls.maxPolarAngle = Math.PI * 0.44;
-    controls.minZoom = 0.75;
-    controls.maxZoom = 25;
-    const draw = () => renderer.render(scene, camera);
-    controls.addEventListener("change", draw);
-    let vista = "Circuito completo",
-      rutas: ReturnType<typeof leerRutas> | undefined,
-      mov = 0;
-    const resize = () => {
-      const { clientWidth: w, clientHeight: h } = panel;
-      const rot = camera.position.clone().sub(controls.target);
-      encuadrarMapa(camera, w, h);
-      if (vista !== "Circuito completo")
-        camera.position.copy(controls.target).add(rot);
-      controls.update();
-      renderer.setSize(w, h);
-      draw();
+    const panel = host.current!,
+      abortar = new AbortController();
+    const indicar = (z: number, d: Destino | "") => {
+      setZoom(z);
+      setToma(d);
     };
-    const observer = new ResizeObserver(resize);
-    observer.observe(panel);
-    let closed = false;
-    function dispose(root: THREE.Object3D) {
-      root.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          for (const m of [obj.material].flat()) m.dispose();
-        }
+    let renderer: T.WebGLRenderer | undefined,
+      camara: ReturnType<typeof explorarMonza> | undefined;
+    let foto: ReturnType<typeof prepararOrtofoto> | undefined,
+      parque: T.Object3D | undefined;
+    let frame = 0,
+      observador: ResizeObserver | undefined;
+    let sinWebGL = false;
+    function ligero() {
+      if (abortar.signal.aborted || sinWebGL) return;
+      sinWebGL = true;
+      camara?.dispose();
+      camara = undefined;
+      observador?.disconnect();
+      renderer?.domElement.remove();
+      mapaLigero(
+        panel,
+        abortar.signal,
+        () => ({
+          inscritos: [],
+          porPiloto: new Map(),
+          tiempo: 0,
+          piloto: "",
+          humedad: 0,
+        }),
+        () => "#fff",
+        new Map(),
+        mando,
+        indicar,
+      )
+        .then(() => {
+          if (!abortar.signal.aborted) setEstado("");
+        })
+        .catch(() => {
+          if (!abortar.signal.aborted)
+            setEstado("No se pudo cargar el circuito.");
+        });
+    }
+    try {
+      renderer = new T.WebGLRenderer({ antialias: true });
+    } catch {
+      ligero();
+    }
+    if (renderer) {
+      const motor = renderer;
+      panel.append(motor.domElement);
+      motor.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+      motor.domElement.addEventListener(
+        "webglcontextlost",
+        (e) => {
+          e.preventDefault();
+          ligero();
+        },
+        { signal: abortar.signal },
+      );
+      const escena = new T.Scene();
+      escena.background = new T.Color("#354a38");
+      const cam = new T.OrthographicCamera();
+      cam.layers.set(4);
+      const luz = new T.HemisphereLight(0xf0f5ff, 0x726950, 1.5);
+      luz.layers.enable(4);
+      escena.add(luz);
+      const sol = new T.DirectionalLight(0xffe5bf, 2.2);
+      sol.position.set(-300, 800, 400);
+      sol.layers.enable(4);
+      escena.add(sol);
+      function dibujar() {
+        if (abortar.signal.aborted || sinWebGL || frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          foto?.actualizar(cam);
+          motor.render(escena, cam);
+        });
+      }
+      Promise.all([
+        cargarRutas(abortar.signal),
+        cargadorMonza().loadAsync("/models/parque_monza.glb"),
+      ])
+        .then(([rutas, glb]) => {
+          if (abortar.signal.aborted || sinWebGL) {
+            liberar(glb.scene);
+            return;
+          }
+          parque = glb.scene;
+          escena.add(parque);
+          foto = prepararOrtofoto(parque, motor, dibujar, false);
+          camara = explorarMonza(cam, panel, rutas, dibujar, indicar);
+          mando.current = camara;
+          const resize = () => {
+            motor.setSize(panel.clientWidth, panel.clientHeight);
+            camara?.resize();
+            dibujar();
+          };
+          observador = new ResizeObserver(resize);
+          observador.observe(panel);
+          resize();
+          setEstado("");
+        })
+        .catch(ligero);
+    }
+    function liberar(root: T.Object3D) {
+      root.traverse((o) => {
+        if (!(o instanceof T.Mesh)) return;
+        o.geometry.dispose();
+        for (const m of [o.material].flat()) m.dispose();
       });
     }
-    visitar.current = (nombre) => {
-      if (!rutas) return;
-      cancelAnimationFrame(mov);
-      vista = nombre;
-      const target =
-        nombre === "Circuito completo"
-          ? new THREE.Vector3()
-          : nombre === "Boxes"
-            ? rutas.pits.posicion(rutas.box).p
-            : rutas.sectores[0].posicion(nombre === "Recta de meta" ? 65 : 1020)
-                .p;
-      const cerca = nombre !== "Circuito completo",
-        desde = controls.target.clone(),
-        pos = camera.position.clone(),
-        zoom = camera.zoom;
-      const base = new THREE.OrthographicCamera();
-      encuadrarMapa(base, panel.clientWidth, panel.clientHeight);
-      const destino = cerca
-        ? target.clone().add(new THREE.Vector3(240, 165, 160))
-        : base.position;
-      const inicio = performance.now();
-      const anim = (t: number) => {
-        const f = Math.min(1, (t - inicio) / 600),
-          k = f * f * (3 - 2 * f);
-        camera.layers.set(cerca ? 0 : 2);
-        controls.target.lerpVectors(desde, target, k);
-        camera.position.lerpVectors(pos, destino, k);
-        camera.near = cerca ? 0.8 : 1;
-        camera.zoom =
-          zoom + ((cerca ? (nombre === "Boxes" ? 19 : 9) : 1) - zoom) * k;
-        camera.updateProjectionMatrix();
-        controls.update();
-        draw();
-        if (f < 1) mov = requestAnimationFrame(anim);
-      };
-      mov = requestAnimationFrame(anim);
-    };
-    cargadorMonza().load(
-      "/models/monza_2024.glb",
-      (gltf) => {
-        if (closed) {
-          dispose(gltf.scene);
-          return;
-        }
-        scene.add(gltf.scene);
-        capasParque(gltf.scene);
-        camera.layers.set(2);
-        rutas = leerRutas(gltf.scene);
-        setEstado("");
-        resize();
-      },
-      undefined,
-      () => {
-        if (!closed) setEstado("No se pudo cargar el modelo de Monza.");
-      },
-    );
-    resize();
     return () => {
-      closed = true;
-      cancelAnimationFrame(mov);
-      luz.dispose();
-      observer.disconnect();
-      controls.dispose();
-      dispose(scene);
-      renderer.dispose();
-      renderer.domElement.remove();
+      abortar.abort();
+      observador?.disconnect();
+      cancelAnimationFrame(frame);
+      camara?.dispose();
+      foto?.dispose();
+      if (parque) liberar(parque);
+      renderer?.dispose();
+      renderer?.domElement.remove();
+      mando.current = null;
     };
   }, []);
   return (
     <figure>
-      <div className="vista-monza" aria-label="Modelo tridimensional de Monza">
-        <div ref={host} style={{ width: "100%", height: "100%" }} />
+      <div
+        className="vista-monza atlas-monza"
+        aria-label="Modelo tridimensional de Monza"
+      >
+        <div
+          ref={host}
+          tabIndex={0}
+          className="lienzo exploracion"
+          aria-label="Explorar la pista"
+          onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
+        />
         {estado && <span role="status">{estado}</span>}
+        <a
+          className="credito-mapa"
+          href="https://geoportale.agea.gov.it/legal-notes"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Ortofoto © AGEA 2024 · CC BY 4.0
+        </a>
       </div>
       <div className="lugares-monza">
-        {["Circuito completo", "Recta de meta", "Primera chicana", "Boxes"].map(
-          (x) => (
+        {destinos
+          .filter((d) => d !== "Seguir piloto")
+          .map((d) => (
             <button
-              key={x}
-              aria-pressed={x === toma}
-              onClick={() => {
-                setToma(x);
-                visitar.current(x);
-              }}
+              key={d}
+              aria-pressed={toma === d}
+              onClick={() => mando.current?.enfocar(d)}
             >
-              {x}
+              {d}
             </button>
-          ),
-        )}
+          ))}
+        <button
+          onClick={() => mando.current?.ampliar(1.6)}
+          disabled={zoom >= 80}
+          aria-label="Acercar mapa"
+        >
+          +
+        </button>
+        <button
+          onClick={() => mando.current?.ampliar(1 / 1.6)}
+          disabled={zoom <= 1}
+          aria-label="Alejar mapa"
+        >
+          −
+        </button>
+        <button onClick={() => mando.current?.inclinar()}>
+          Cambiar inclinación
+        </button>
       </div>
       <figcaption>
-        Arrastra para girar el circuito. Usa la rueda o dos dedos para
-        acercarte.
+        Arrastra para mover el mapa. Gira con el botón derecho y acerca la vista
+        con la rueda o dos dedos.
       </figcaption>
     </figure>
   );

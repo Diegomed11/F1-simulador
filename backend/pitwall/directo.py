@@ -1,6 +1,7 @@
 """Órdenes de un muro en vivo, con el mismo sorteo y el historial ya observado."""
 
 from functools import lru_cache
+from itertools import groupby
 import random
 import secrets
 from typing import Annotated, Literal
@@ -58,7 +59,21 @@ def autorizados(p, ambito):
 
 @router.get("/coches-monza")
 def coches():
-    return sorted(base()[1].values(), key=lambda x: x["cajon"])
+    vueltas, inscritos, _, _, _, oficial, _ = base()
+    parrilla = []
+    for p, coche in inscritos.items():
+        filas = vueltas[p]
+        tandas = []
+        for _, grupo in groupby(filas, key=lambda f: f["tanda"]):
+            tanda = list(grupo)
+            tandas.append(dict(compuesto=tanda[0]["compuesto"], vueltas=len(tanda)))
+        historico = dict(
+            puesto=oficial[p],
+            tandas=tandas,
+            paradas=[int(f["vuelta"]) for f in filas if f["entrada_pits"] == "1"],
+        )
+        parrilla.append(dict(coche, historico=historico))
+    return sorted(parrilla, key=lambda x: x["cajon"])
 
 
 @lru_cache(maxsize=5)

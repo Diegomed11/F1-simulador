@@ -12,7 +12,8 @@ from collections import defaultdict
 from pathlib import Path
 
 import bpy
-from mathutils import Vector, kdtree
+import numpy as np
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arte_monza
@@ -50,7 +51,28 @@ COLORES = {
     "Musgo": "567640",
     "Carrocería": "db3937",
     "Acento": "efcd79",
-    "Neumático": "25272c",
+    "Neumático": "202124",
+    "Grafito": "353a42",
+    "Junta": "494b4b",
+    "Caucho": "33353a",
+    "Cemento": "a5a59b",
+    "Acero galvanizado": "858b88",
+    "Cubierta": "b8beb9",
+    "Asiento": "647477",
+    "Asiento oscuro": "404e52",
+    "Grana": "95444a",
+    "Tifosi": "bf3c38",
+    "Crema": "d4c5a8",
+    "Arena": "ab7962",
+    "Piel oliva": "b68c69",
+    "Piel oscura": "805c4b",
+    "Cabello": "4c4039",
+    "Pintura blanca": "dedfd5",
+    "Pintura roja": "a83337",
+    "Banda drenante": "555852",
+    "Lentes de salida": "ff4236",
+    "Matriz de banderas": "f0bb42",
+    "Titanio": "53535b",
     "Llanta": "474e55",
     "Visor": "2b454d",
     "Casco": "f2bc45",
@@ -83,6 +105,15 @@ def material(nombre):
         )
     if nombre == "Carrocería":
         bsdf.inputs["Coat Weight"].default_value = 0.48
+    if nombre in ("Grafito", "Titanio"):
+        bsdf.inputs["Metallic"].default_value = 0.58 if nombre == "Titanio" else 0.28
+        bsdf.inputs["Roughness"].default_value = 0.32
+    if nombre in ("Acento", "Casco"):
+        bsdf.inputs["Coat Weight"].default_value = 0.45
+        bsdf.inputs["Coat Roughness"].default_value = 0.19
+    if nombre in ("Lentes de salida", "Matriz de banderas"):
+        bsdf.inputs["Emission Color"].default_value = (*c, 1)
+        bsdf.inputs["Emission Strength"].default_value = 2.2
     return mat
 
 
@@ -149,20 +180,20 @@ class Lote:
             color,
         )
 
-    def esferoide(self, p, radios, color):
+    def esferoide(self, p, radios, color, detalle=10):
         x, y, z = p
         rx, ry, rz = radios
         self.anillos(
             [
                 [
                     (
-                        x + rx * math.cos(a) * math.cos(i * TAU / 10),
-                        y + ry * math.cos(a) * math.sin(i * TAU / 10),
+                        x + rx * math.cos(a) * math.cos(i * TAU / detalle),
+                        y + ry * math.cos(a) * math.sin(i * TAU / detalle),
                         z + rz * math.sin(a),
                     )
-                    for i in range(10)
+                    for i in range(detalle)
                 ]
-                for a in (-1.53, -0.76, 0, 0.76, 1.53)
+                for a in np.linspace(-1.53, 1.53, max(5, detalle // 2))
             ],
             color,
         )
@@ -265,10 +296,10 @@ def guardar(nombre):
     cam = bpy.data.cameras.new("Cámara de presentación")
     camara = bpy.data.objects.new("Vista general", cam)
     bpy.data.collections[GRUPO].objects.link(camara)
-    camara.location = (5.8, 7.3, 3.6) if es_coche else (2370, -1500, 2130)
+    camara.location = (5.8, 7.3, 3.6) if es_coche else (1150, -1050, 3570)
     camara.rotation_euler = (-camara.location).to_track_quat("-Z", "Y").to_euler()
     cam.type = "ORTHO"
-    cam.ortho_scale = 6.8 if es_coche else 3010
+    cam.ortho_scale = 6.8 if es_coche else 2580
     cam.clip_end = 12000
     scene.camera = camara
     arte_monza.iluminar(scene, bpy.data.collections[GRUPO], es_coche)
@@ -279,7 +310,7 @@ def guardar(nombre):
     scene.world.color = (0.46, 0.63, 0.69)
     scene.display.shading.background_type = "WORLD"
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.exposure = 0.45
+    scene.view_settings.exposure = 0.30 if es_coche else 0.0
     scene.render.resolution_x = 1440
     scene.render.resolution_y = 900
     scene.render.resolution_percentage = 100
@@ -297,7 +328,10 @@ def guardar(nombre):
         filepath=str(ROOT / "assets/blender" / (nombre + ".blend")), compress=True
     )
     if not es_coche:
-        for o in bpy.data.collections[GRUPO].objects:
+        for o in list(bpy.data.collections[GRUPO].objects):
+            if o.get("solo_blender"):
+                bpy.data.objects.remove(o, do_unlink=True)
+                continue
             if o.get("solo_panorama"):
                 o.hide_render = False
                 o.hide_set(False)
@@ -307,6 +341,7 @@ def guardar(nombre):
         bpy.ops.export_scene.gltf(
             filepath=str(modelo),
             export_format="GLB",
+            export_gpu_instances=not es_coche,
             export_extras=True,
             export_yup=True,
             export_cameras=False,
@@ -336,6 +371,36 @@ def guardar(nombre):
                 check=True,
             )
             compacto.replace(OUT / modelo.name)
+            arte_monza.preparar_circuito_ligero(bpy.data.collections[GRUPO])
+            bpy.ops.export_scene.gltf(
+                filepath=str(modelo),
+                export_format="GLB",
+                export_extras=True,
+                export_yup=True,
+                export_gpu_instances=True,
+                export_cameras=False,
+                export_lights=False,
+                export_animations=False,
+            )
+            subprocess.run(
+                [
+                    shutil.which("node") or "node",
+                    str(ROOT / "web/node_modules/gltfpack/cli.js"),
+                    "-i",
+                    str(modelo),
+                    "-o",
+                    str(compacto),
+                    "-cc",
+                    "-ce",
+                    "ext",
+                    "-kn",
+                    "-ke",
+                    "-km",
+                    "-noq",
+                ],
+                check=True,
+            )
+            compacto.replace(OUT / "monza_ligera.glb")
 
 
 def carril_suavizado(c):
@@ -441,18 +506,6 @@ def circuito():
         if o.name.startswith("Garaje_"):
             o.data.materials[0] = material("Hormigón")
     lotes["Basamento del parque"].caja((0, 0, -13), 0, 1393.65, 2310.15, 12.0, "Tierra")
-    for lado in (-1, 1):
-        for j in range(3):
-            pista.tira(
-                lotes["Franjas de siega"],
-                0,
-                pista.total,
-                lado * (11 + j * 4),
-                lado * (13 + j * 4),
-                -0.091,
-                "Siega",
-                12,
-            )
     escapes = [
         (0.169, -1, 55, 65),
         (0.205, 1, 30, 60),
@@ -471,16 +524,18 @@ def circuito():
                 return 21 + 19 * math.sin(math.pi * (d + a + 25) / (a + b + 50))
         return 21
 
+    arte_monza.cerramientos(c, pista, distancia_valla)
+
     # Arcenes y guardarraíles con pasos de acceso en el complejo de boxes.
     for lado in (-1, 1):
         pista.tira(
             lotes["Arcenes"],
             0,
             pista.total,
-            lado * 6.4,
-            lado * 10.7,
+            lado * 6.45,
+            lado * 7.45,
             -0.035,
-            "Verde",
+            "Sombra",
             9,
         )
         for s in range(0, int(pista.total) - 8, 8):
@@ -523,7 +578,91 @@ def circuito():
                 0.078,
                 ["Verde", "Marfil", "Rojo"][i // 3 % 3],
             )
+    # Perfil bajo de los pianos. Los bordes inclinados y los nervios captan la luz al pasar.
+    for inicio, longitud, lado in (
+        (950, 77, -1),
+        (1030, 86, 1),
+        (2180, 82, 1),
+        (2270, 72, -1),
+        (2630, 125, -1),
+        (2900, 130, -1),
+        (3890, 91, 1),
+        (3985, 117, -1),
+        (4130, 96, 1),
+        (5060, 215, -1),
+    ):
+        for k in range(math.ceil(longitud / 3.2)):
+            a = inicio + 3.2 * k
+            b = min(a + 3.2, inicio + longitud)
+            color = "Pintura blanca" if k % 2 else "Pintura roja"
+            for v0, v1, z0, z1 in (
+                (6.5, 6.75, 0.064, 0.091),
+                (6.75, 7.7, 0.091, 0.17),
+                (7.7, 8.1, 0.17, 0.095),
+            ):
+                vertices = [
+                    pista.punto(s, lado * v, z)
+                    for s, v, z in ((a, v0, z0), (b, v0, z0), (b, v1, z1), (a, v1, z1))
+                ]
+                lotes["Pianos estriados"].forma(vertices, [(0, 1, 2, 3)], color)
+            p, u, n = pista.marco(a + 0.2)
+            ang = math.atan2(u.y, u.x)
+            for j in range(3):
+                q = p + n * lado * 7.3 + u * (j * 0.22)
+                lotes["Pianos estriados"].caja(
+                    (*q, 0.147), ang, 0.054, 0.62, 0.027, color
+                )
+        for distancia in (18, 32, 48, 75):
+            # Huellas discontinuas y de anchura variable en las frenadas.
+            for lateral in (-0.82, 0.82):
+                a = inicio - distancia
+                anchura = 0.063 + (distancia % 8) * 0.007
+                pista.tira(
+                    lotes["Huellas de frenada"],
+                    a,
+                    a + 10 + distancia * 0.18,
+                    lateral - anchura,
+                    lateral + anchura,
+                    0.054,
+                    "Caucho",
+                    3,
+                )
+    # Muro de boxes con paños de hormigón, juntas y borde superior.
+    for s in range(-184, 277, 6):
+        d = s % pista.total
+        p, u, n = pista.marco(d)
+        q = p - n * 8.8
+        ang = math.atan2(u.y, u.x)
+        lotes["Muro de boxes"].caja((*q, 0.02), ang, 5.92, 0.52, 0.99, "Cemento")
+        lotes["Muro de boxes"].caja(
+            (*q, 1.01), ang, 5.95, 0.65, 0.095, "Pintura blanca"
+        )
+        if s % 24 == -184 % 24:
+            lotes["Muro de boxes"].tubo((*q, 1.08), (*q, 2.18), 0.046, "Acero", 6)
+    # Cabinas de estrategia sobre el lado protegido del muro.
+    l = lotes["Puestos de estrategia"]
+    for i in range(10):
+        d = (-134 + 20 * i) % pista.total
+        p, u, n = pista.marco(d)
+        ang = math.atan2(u.y, u.x)
+        for largo in (-2.2, 2.2):
+            a = p + u * largo - n * 9.45
+            l.tubo((*a, 0.10), (*a, 2.62), 0.053, "Acero galvanizado", 7)
+        q = p - n * 10.05
+        l.caja((*q, 2.60), ang, 4.85, 1.86, 0.12, "Cubierta")
+        a = p - n * 9.60
+        l.caja((*a, 0.96), ang, 4.45, 0.70, 0.11, "Grafito")
+        for j in (-1.36, -0.45, 0.45, 1.36):
+            a = p + u * j - n * 9.49
+            l.caja((*a, 1.08), ang, 0.73, 0.14, 0.44, "Carbón")
+            a += n * 0.073
+            l.caja((*a, 1.105), ang, 0.66, 0.012, 0.365, "Visor")
+            a = p + u * j - n * 10.52
+            l.caja((*a, 0.52), ang, 0.56, 0.49, 0.12, "Asiento oscuro")
+            a -= n * 0.24
+            l.caja((*a, 0.61), ang, 0.55, 0.065, 0.36, "Asiento oscuro")
     ocupados = []
+    asistentes = []
 
     def edificio(s, offset, largo, filas, cubierta=True):
         p, u, n = pista.marco(s)
@@ -535,45 +674,113 @@ def circuito():
             return (q.x, q.y, z)
 
         lote = lotes["Tribunas y asientos"]
-        paleta = ["Rojo", "Marfil", "Azul", "Ocre", "Carbón"]
-        ocupados.append((Vector(ubic(0, filas * 1.1, 0)[:2]), largo * 0.6 + 10))
+        filas += max(1, filas // 3)
+        paso = 0.99
+        ocupados.append((Vector(ubic(0, filas * 0.75, 0)[:2]), largo * 0.58 + 8))
         for f in range(filas):
-            z = 0.7 + f * 0.97
-            lote.caja(ubic(0, f * 1.7, 0), ang, largo, 1.75, z, "Hormigón")
-            for i in range(int(largo // 2)):
-                if i % 12 in (0, 1):
+            v = f * 1.27
+            z = 0.53 + f * 0.72
+            lote.caja(ubic(0, v, 0), ang, largo, 1.32, z, "Hormigón")
+            for i in range(int(largo / paso)):
+                a = -largo / 2 + paso * (i + 0.55)
+                if i % 21 in (0, 1):
+                    if i % 21 == 0:
+                        lote.caja(
+                            ubic(a + 0.41, v - 0.5, z + 0.008),
+                            ang,
+                            1.78,
+                            0.09,
+                            0.015,
+                            "Pintura blanca",
+                        )
+                        if f % 3 == 0:
+                            lote.tubo(
+                                ubic(a - 0.46, v, z),
+                                ubic(a - 0.46, v, z + 0.87),
+                                0.035,
+                                "Acero galvanizado",
+                                5,
+                            )
                     continue
-                a = -largo / 2 + 2 * i + 1
-                lote.caja(
-                    ubic(a, f * 1.7, z),
-                    ang,
-                    1.25,
-                    0.8,
-                    0.42,
-                    paleta[(f // 2 + i // 9) % 3],
+                asiento = "Asiento" if (i // 21) % 3 else "Asiento oscuro"
+                lote.caja(ubic(a, v, z + 0.14), ang, 0.49, 0.48, 0.10, asiento)
+                lote.caja(ubic(a, v + 0.22, z + 0.21), ang, 0.47, 0.075, 0.23, asiento)
+                if R.random() > 0.73:
+                    continue
+                a += R.uniform(-0.07, 0.07)
+                talla = R.uniform(0.89, 1.13)
+                color = R.choices(range(6), weights=(4, 2, 1, 2, 1, 2))[0]
+                variante = color + 6 * R.randrange(3)
+                asistentes.append(
+                    (
+                        s,
+                        ubic(a, v, z),
+                        ang + (math.pi if signo < 0 else 0),
+                        variante,
+                        talla,
+                    )
                 )
-                if R.random() < 0.68:
-                    lote.caja(
-                        ubic(a, f * 1.7, z + 0.42),
-                        ang,
-                        0.53,
-                        0.46,
-                        0.56,
-                        R.choice(paleta),
-                    )
-                    lote.caja(
-                        ubic(a, f * 1.7, z + 0.98), ang, 0.33, 0.31, 0.31, "Grava"
-                    )
+        # Barandillas, escaleras y cerchas abiertas de la cubierta, con un vuelo sobre la primera fila.
+        altura = filas * 0.72 + 3.2
+        for offset_v, z0 in ((-0.72, 0.50), ((filas - 1) * 1.27 + 0.65, filas * 0.72)):
+            for a in range(0, int(largo), 5):
+                lote.tubo(
+                    ubic(a - largo / 2, offset_v, z0),
+                    ubic(a - largo / 2, offset_v, z0 + 1.01),
+                    0.047,
+                    "Acero galvanizado",
+                    6,
+                )
+            for dz in (0.55, 1.01):
+                lote.tubo(
+                    ubic(-largo / 2, offset_v, z0 + dz),
+                    ubic(largo / 2, offset_v, z0 + dz),
+                    0.044,
+                    "Acero galvanizado",
+                    6,
+                )
         if cubierta:
-            h = filas * 0.97 + 4
-            for a in range(0, int(largo), 14):
-                lote.caja(
-                    ubic(a - largo / 2 + 1, filas * 1.7, 0), ang, 0.65, 0.7, h, "Carbón"
+            fondo = filas * 1.27
+            for a0 in range(0, int(largo) + 1, 11):
+                a = min(largo / 2 - 0.45, a0 - largo / 2 + 0.45)
+                lote.tubo(
+                    ubic(a, fondo, 0), ubic(a, fondo, altura + 0.20), 0.17, "Acero", 8
                 )
+                lote.tubo(
+                    ubic(a, fondo, altura - 1.65),
+                    ubic(a, -0.68, altura - 0.23),
+                    0.12,
+                    "Acero",
+                    6,
+                )
+                lote.tubo(
+                    ubic(a, fondo, altura + 0.08),
+                    ubic(a, -0.68, altura - 0.23),
+                    0.115,
+                    "Acero",
+                    6,
+                )
+                for j in range(4):
+                    v0 = fondo * j / 4
+                    v1 = fondo * (j + 1) / 4
+                    lote.tubo(
+                        ubic(a, v0, altura - 0.23 - 1.35 * j / 4),
+                        ubic(a, v1, altura - 0.20 + 0.24 * (j + 1) / 4),
+                        0.061,
+                        "Acero galvanizado",
+                        6,
+                    )
             lote.caja(
-                ubic(0, filas * 0.8, h), ang, largo + 3, filas * 1.9, 0.65, "Marfil"
+                ubic(0, (fondo - 0.7) / 2, altura + 0.09),
+                ang,
+                largo + 2.4,
+                fondo + 1.6,
+                0.22,
+                "Cubierta",
             )
-            lote.caja(ubic(0, -1, h - 0.5), ang, largo + 3, 0.7, 0.8, "Rojo")
+            lote.caja(
+                ubic(0, -1.05, altura - 0.10), ang, largo + 2.4, 0.14, 0.36, "Grana"
+            )
 
     for s, off, largo, filas in [
         (44, 31, 110, 7),
@@ -587,6 +794,7 @@ def circuito():
         (pista.total - 110, 30, 82, 6),
     ]:
         edificio(s, off, largo, filas, filas > 5)
+    arte_monza.publico(c, Lote, asistentes)
     # Línea de meta, cajones escalonados y pórticos.
     for i in range(20):
         s = pista.total - 7 - i * 7.6
@@ -638,18 +846,86 @@ def circuito():
             1.65 if s == 14 else 0.94,
             material("Marfil"),
         )
+        arte_monza.rotulo_fachada(
+            c,
+            pista.punto(s + 1.46, 0, 8.62),
+            (u.x, u.y, 0),
+            "MONZA  •  1922" if s == 14 else "AUTODROMO  NAZIONALE",
+            1.30 if s == 14 else 0.97,
+            material("Marfil"),
+        )
+        # Pasarela de los técnicos, celosía y escalera de acceso al dorso del tablero.
+        l.caja(pista.punto(s + 1.88, 0, 7.03), ang, 1.04, 24.1, 0.13, "Acero")
+        for z in (7.61, 8.03):
+            l.tubo(
+                pista.punto(s + 2.39, -11.95, z),
+                pista.punto(s + 2.39, 11.95, z),
+                0.041,
+                "Acero",
+                6,
+            )
+        for lateral in range(-12, 13, 2):
+            l.tubo(
+                pista.punto(s + 2.39, lateral, 7.08),
+                pista.punto(s + 2.39, lateral, 8.03),
+                0.042,
+                "Acero",
+                6,
+            )
+            if lateral < 12:
+                l.tubo(
+                    pista.punto(s + 1.36, lateral, 6.82),
+                    pista.punto(s + 1.36, lateral + 2, 7.19),
+                    0.053,
+                    "Grafito",
+                    6,
+                )
+        for lateral in (10.66, 11.32):
+            l.tubo(
+                pista.punto(s + 1.04, lateral, 0.2),
+                pista.punto(s + 1.04, lateral, 7.24),
+                0.047,
+                "Acero",
+                6,
+            )
+        for peldaño in range(20):
+            z = 0.35 + peldaño * 0.35
+            l.tubo(
+                pista.punto(s + 1.04, 10.66, z),
+                pista.punto(s + 1.04, 11.32, z),
+                0.033,
+                "Acero",
+                6,
+            )
         for i, col in enumerate(("Verde", "Marfil", "Rojo")):
             l.caja(pista.punto(s - 1.43, (i - 1) * 5, 7.35), ang, 0.12, 4.9, 0.24, col)
+            l.caja(pista.punto(s + 1.44, (i - 1) * 5, 7.72), ang, 0.06, 4.9, 0.15, col)
         if s == 14:
             for i in range(5):
+                lateral = i * 0.85 - 1.7
                 l.caja(
-                    pista.punto(s - 1.5, i * 0.85 - 1.7, 6.45),
+                    pista.punto(s - 1.5, lateral, 6.185),
                     ang,
                     0.45,
                     0.62,
-                    0.61,
-                    "Rojo",
+                    1.0,
+                    "Grafito",
                 )
+                for z in (6.45, 6.92):
+                    l.tubo(
+                        pista.punto(s - 1.70, lateral, z),
+                        pista.punto(s - 1.82, lateral, z),
+                        0.227,
+                        "Carbón",
+                        16,
+                    )
+                    lotes["Lentes de salida"].tubo(
+                        pista.punto(s - 1.823, lateral, z),
+                        pista.punto(s - 1.83, lateral, z),
+                        0.179,
+                        "Lentes de salida",
+                        16,
+                    )
     # El edificio de boxes sigue la alineación de los garajes del archivo base.
     garajes = sorted(
         [o for o in bpy.data.objects if o.name.startswith("Garaje_")],
@@ -683,6 +959,30 @@ def circuito():
     if normal.x > 0:
         normal = -normal
     l = lotes["Paddock y control de carrera"]
+    libreas_box = (
+        "Azul",
+        "Cristal",
+        "Rojo",
+        "Ocre",
+        "Bosque",
+        "Azul",
+        "Azul",
+        "Azul",
+        "Brotes",
+        "Marfil",
+    )
+    nombres_box = (
+        "RED BULL",
+        "MERCEDES",
+        "FERRARI",
+        "McLAREN",
+        "ASTON MARTIN",
+        "ALPINE",
+        "WILLIAMS",
+        "RB",
+        "KICK SAUBER",
+        "HAAS",
+    )
     for i, p in enumerate(centros):
         marca = bpy.data.objects.new(f"Box_{i + 1:02}", None)
         c.objects.link(marca)
@@ -703,8 +1003,47 @@ def circuito():
                 5.1,
                 0.5,
                 0.72,
-                ("Rojo", "Ocre", "Azul", "Verde")[i % 4],
+                libreas_box[i],
             )
+
+            def bahia(du, dv, z):
+                a = q + eje * du + normal * dv
+                return (a.x, a.y, z)
+
+            for extremo in (-2.39, 2.39):
+                l.caja(
+                    bahia(extremo, 0.37, 0.13),
+                    ang,
+                    0.12,
+                    0.42,
+                    4.04,
+                    "Acero galvanizado",
+                )
+            l.caja(bahia(0, 0.58, 3.96), ang, 4.78, 0.18, 0.081, "Pintura blanca")
+            l.caja(bahia(-1.48, 0.45, 0.15), ang, 1.18, 0.46, 0.94, libreas_box[i])
+            l.caja(bahia(-1.48, 0.49, 1.09), ang, 1.25, 0.48, 0.08, "Acero")
+            for cajon in range(4):
+                l.caja(
+                    bahia(-1.48, 0.69, 0.30 + cajon * 0.17),
+                    ang,
+                    0.86,
+                    0.032,
+                    0.030,
+                    "Grafito",
+                )
+            l.caja(bahia(1.43, 0.30, 1.21), ang, 0.90, 0.16, 0.59, "Grafito")
+            l.caja(bahia(1.43, 0.396, 1.26), ang, 0.78, 0.03, 0.48, "Visor")
+            for tubo in (2.95, 3.26):
+                l.caja(bahia(0, 0.26, tubo), ang, 4.35, 0.08, 0.035, "Acero")
+        emplazamiento = p + normal * 6.28
+        arte_monza.rotulo_fachada(
+            c,
+            (emplazamiento.x, emplazamiento.y, 4.66),
+            normal,
+            nombres_box[i],
+            0.63,
+            material("Carbón" if i == 9 else "Marfil"),
+        )
         l.caja((p.x, p.y, 7), ang, 19.4, 13, 2.1, "Cristal")
         l.caja((p.x, p.y, 9.1), ang, 19.7, 14, 0.6, "Marfil")
     p = centros[-1] + eje * 24
@@ -732,69 +1071,24 @@ def circuito():
         l.caja((*p, 0), ang, 3.5, 2.5, 1.3, "Marfil")
         l.caja((*p, 1.3), ang, 3.4, 2.4, 1.15, "Cristal")
         l.caja((*p, 2.45), ang, 4, 3, 0.25, "Rojo")
+        # Panel orientado hacia el piloto que se aproxima al puesto.
+        l.tubo(pista.punto(s, 16, 0), pista.punto(s, 16, 3.20), 0.105, "Acero", 8)
+        l.caja(pista.punto(s, 16, 2.61), ang, 0.24, 1.55, 0.99, "Grafito")
+        l.caja(pista.punto(s - 0.148, 16, 2.67), ang, 0.057, 1.43, 0.86, "Carbón")
+        lotes["Paneles de bandera"].caja(
+            pista.punto(s - 0.186, 16, 2.71),
+            ang,
+            0.014,
+            1.33,
+            0.78,
+            "Matriz de banderas",
+        )
         for shift in (-2.8, 2.8):
             q = p + u * shift
             l.caja((*q, 0), ang, 0.49, 0.43, 1.26, "Ocre")
             l.caja((*q, 1.26), ang, 0.33, 0.33, 0.33, "Marfil")
-    # Parque arbolado, con claros para la pista, el carril, los edificios y las tribunas.
-    vx = [pista.punto(i, 0) for i in range(0, int(pista.total), 6)] + [
-        pits.punto(i, 0) for i in range(0, int(pits.total), 6)
-    ]
-    arbolado = kdtree.KDTree(len(vx))
-    for i, p in enumerate(vx):
-        arbolado.insert(p, i)
-    arbolado.balance()
-    for k in range(270):
-        x0 = R.uniform(-660, 660)
-        y0 = R.uniform(-1110, 1110)
-        for _ in range(R.randrange(9, 24)):
-            x = x0 + R.gauss(0, 32)
-            y = y0 + R.gauss(0, 41)
-            if abs(x) > 683 or abs(y) > 1140 or arbolado.find((x, y, 0))[2] < 39:
-                continue
-            if x < -495 and -690 < y < -330:
-                continue
-            if any((Vector((x, y)) - p).length < rad for p, rad in ocupados):
-                continue
-            l = lotes["Arboleda del parque"]
-            h = R.uniform(8, 19)
-            r = h * R.uniform(0.23, 0.39)
-            if arbolado.find((x, y, 0))[2] > 53:
-                lotes["Sombras del arbolado"].forma(
-                    [
-                        (
-                            x + 2 + r * 1.17 * math.cos(j * TAU / 9),
-                            y - 1 + r * 0.85 * math.sin(j * TAU / 9),
-                            -0.10,
-                        )
-                        for j in range(9)
-                    ],
-                    [tuple(range(9))],
-                    "Musgo",
-                )
-            l.caja((x, y, 0), R.random() * TAU, h * 0.07, h * 0.07, h * 0.55, "Tronco")
-            col = R.choice(("Hojas", "Brotes", "Musgo", "Bosque", "Pino"))
-            if k % 4 == 0:
-                for j in range(2):
-                    l.copa(
-                        x,
-                        y,
-                        h * (0.25 + j * 0.23),
-                        r * (1 - j * 0.28),
-                        h * 0.55,
-                        col,
-                        [(0, 1, 0), (0.75, 0.43, 0.1), (1, 0.05, 0)],
-                    )
-            else:
-                l.copa(
-                    x,
-                    y,
-                    h * 0.32,
-                    r,
-                    h * 0.7,
-                    col,
-                    [(0, 0.45, 0), (0.30, 1, 0.2), (0.72, 0.85, -0.12), (1, 0.18, 0.1)],
-                )
+    arte_monza.bosque_fotografico(c, pista, pits, ocupados)
+    arte_monza.suelo_nativo(c)
     for giro, lado in [(980, 1), (2190, -1), (2730, -1), (3960, 1), (5190, -1)]:
         for distancia in (150, 100, 50):
             s = giro - distancia
@@ -835,9 +1129,15 @@ def circuito():
                 l.caja((x + dx, y + dy, z + 1.6), 0, 0.1, 0.1, 3.6, "Carbón")
     arte_monza.parque(c, pista, lotes, material)
     for nombre, l in lotes.items():
-        l.objeto(nombre, c)
+        pieza = l.objeto(nombre, c)
+        if nombre == "Lentes de salida":
+            pieza["senal_luminosa"] = "salida"
+        if nombre == "Paneles de bandera":
+            pieza["senal_luminosa"] = "amarilla"
     arte_monza.maqueta(c, pista, pits, Lote, material, COLORES)
     arte_monza.superficies(material)
+    arte_monza.superficies_escaneadas(material)
+    bpy.data.objects["Paneles de bandera"].hide_render = True
     guias = []
     for o in bpy.context.scene.objects:
         if o.name.startswith(("Ruta_", "Box_")) or o.name == "Servicio_Pits":
@@ -858,7 +1158,7 @@ def circuito():
         encoding="utf-8",
     )
     bpy.context.scene["referencia_visual"] = (
-        "Diorama original de Monza; trazado OpenF1 9590. Paisajismo ilustrativo."
+        "Trazada OpenF1 9590. Ortofoto © AGEA 2024, CC BY 4.0. Edificios, alturas y escuderías interpretados por PitWall."
     )
     guardar("monza_2024")
 
@@ -869,24 +1169,33 @@ def coche():
     c = coleccion()
     piezas = defaultdict(Lote)
 
+    def suavizar(seccion, cerrada=False):
+        """Recorte de esquinas de Chaikin, conservando los extremos longitudinales."""
+        vertices = [np.asarray(v) for v in seccion]
+        salida = [] if cerrada else [vertices[0]]
+        for a, b in zip(vertices, vertices[1:] + ([vertices[0]] if cerrada else [])):
+            salida.extend((a * 0.75 + b * 0.25, a * 0.25 + b * 0.75))
+        if not cerrada:
+            salida.append(vertices[-1])
+        return salida
+
     def perfil(nombre, estaciones, mat):
         rings = []
+        contorno = [
+            (-0.72, 0),
+            (0.72, 0),
+            (1, 0.22),
+            (0.93, 0.69),
+            (0.53, 1),
+            (-0.53, 1),
+            (-0.93, 0.69),
+            (-1, 0.22),
+        ]
+        if nombre != "Suelo y difusor":
+            contorno = suavizar(suavizar(contorno, True), True)
+            estaciones = suavizar(estaciones)
         for y, w, suelo, h in estaciones:
-            rings.append(
-                [
-                    (w * x, y, suelo + h * z)
-                    for x, z in [
-                        (-0.72, 0),
-                        (0.72, 0),
-                        (1, 0.22),
-                        (0.91, 0.72),
-                        (0.52, 1),
-                        (-0.52, 1),
-                        (-0.91, 0.72),
-                        (-1, 0.22),
-                    ]
-                ]
-            )
+            rings.append([(w * x, y, suelo + h * z) for x, z in contorno])
         # El contorno está en XZ y el avance en +Y.
         piezas[nombre].anillos([list(reversed(r)) for r in rings], mat)
 
@@ -933,32 +1242,69 @@ def coche():
     )
     for lado in (-1, 1):
         for nombre in ("Pontones", "Admisiones"):
+            # Laterales socavados en la entrada y estrechamiento hacia la caja de cambios.
             forma = [
-                (-1.55, 0.17, 0.22, 0.28),
-                (-0.9, 0.31, 0.23, 0.47),
-                (0.16, 0.34, 0.27, 0.49),
-                (0.43, 0.27, 0.38, 0.28),
+                (-1.69, 0.35, 0.15, 0.23, 0.25),
+                (-1.34, 0.43, 0.24, 0.23, 0.33),
+                (-0.81, 0.48, 0.315, 0.225, 0.45),
+                (-0.34, 0.49, 0.335, 0.25, 0.49),
+                (0.12, 0.49, 0.34, 0.31, 0.465),
+                (0.33, 0.49, 0.30, 0.365, 0.362),
+                (0.43, 0.48, 0.27, 0.42, 0.266),
             ]
             if nombre == "Admisiones":
-                forma = [(0.432, 0.23, 0.42, 0.17), (0.442, 0.22, 0.42, 0.16)]
-            rings = [
-                [
-                    (lado * 0.48 + x * w, y, z + dz * h)
-                    for x, dz in [
-                        (-0.8, 0),
-                        (0.8, 0),
-                        (1, 0.45),
-                        (0.78, 1),
-                        (-0.78, 1),
-                        (-1, 0.45),
-                    ]
+                forma = [
+                    (0.432, 0.48, 0.224, 0.451, 0.164),
+                    (0.441, 0.48, 0.219, 0.455, 0.159),
                 ]
-                for y, w, z, h in forma
+            contorno = suavizar(
+                [
+                    (-0.76, 0),
+                    (0.50, 0),
+                    (0.79, 0.15),
+                    (0.96, 0.43),
+                    (1, 0.70),
+                    (0.85, 0.94),
+                    (0.53, 1),
+                    (0.20, 0.91),
+                    (-0.29, 0.85),
+                    (-0.83, 1),
+                    (-1, 0.55),
+                ],
+                True,
+            )
+            rings = [
+                [(lado * (centro + x * w), y, z + dz * h) for x, dz in contorno]
+                for y, centro, w, z, h in suavizar(forma)
             ]
             piezas[nombre].anillos(
-                [list(reversed(r)) for r in rings],
+                [list(reversed(r)) for r in rings] if lado > 0 else rings,
                 "Carrocería" if nombre == "Pontones" else "Carbón",
             )
+            if nombre == "Pontones":
+                for i in range(len(rings) - 1):
+                    a = rings[i]
+                    b = rings[i + 1]
+                    # Cinta de pintura que abraza el hombro abombado del pontón.
+                    arista = lambda ring, j, k: tuple(
+                        np.asarray(ring[j]) * (1 - k)
+                        + np.asarray(ring[j + 1]) * k
+                        + np.array([lado * 0.0018, 0, 0.001])
+                    )
+                    tira = [
+                        arista(a, 8, 0.18),
+                        arista(b, 8, 0.18),
+                        arista(b, 8, 0.65),
+                        arista(a, 8, 0.65),
+                    ]
+                    piezas["Filete de librea"].forma(tira, [(0, 1, 2, 3)], "Acento")
+                    panza = [
+                        arista(a, 4, 0.1),
+                        arista(b, 4, 0.1),
+                        arista(b, 4, 0.75),
+                        arista(a, 4, 0.75),
+                    ]
+                    piezas["Filete de librea"].forma(panza, [(0, 1, 2, 3)], "Grafito")
         for y in (-1.63, 1.53):
             nombre = ("Trasera" if y < 0 else "Delantera") + (
                 " izquierda" if lado < 0 else " derecha"
@@ -969,10 +1315,10 @@ def coche():
                     [
                         (
                             lado * (0.80 + dx),
-                            y + r * math.cos(i * TAU / 24),
-                            0.365 + r * math.sin(i * TAU / 24),
+                            y + r * math.cos(i * TAU / 40),
+                            0.365 + r * math.sin(i * TAU / 40),
                         )
-                        for i in range(24)
+                        for i in range(40)
                     ]
                     for dx, r in radios
                 ]
@@ -992,6 +1338,27 @@ def coche():
                 "Neumático",
             )
             llanta([(w, 0.233), (w + 0.008, 0.226)], "Llanta")
+            # Tapacubos cóncavo, anillos torneados y ranuras radiales de refrigeración.
+            llanta(
+                [(w + 0.009, 0.229), (w + 0.013, 0.211), (w + 0.014, 0.184)], "Grafito"
+            )
+            llanta([(w + 0.015, 0.132), (w + 0.018, 0.119)], "Titanio")
+            llanta(
+                [(w + 0.020, 0.065), (w + 0.034, 0.053), (w + 0.035, 0.033)], "Titanio"
+            )
+            for k in range(10):
+                a = k * TAU / 10
+                x = lado * (0.822 + w)
+                verts = [
+                    (x, y + r * math.cos(a + t), 0.365 + r * math.sin(a + t))
+                    for r, t in (
+                        (0.15, 0),
+                        (0.208, 0.10),
+                        (0.208, 0.18),
+                        (0.151, 0.066),
+                    )
+                ]
+                piezas[nombre].forma(verts, [(0, 1, 2, 3)], "Carbón")
             # Aro de compuesto y tuerca central en la cara exterior.
             vs = [
                 (
@@ -1081,6 +1448,42 @@ def coche():
         "Visera", [(-0.19, 0.153, 0.89, 0.075), (-0.098, 0.126, 0.89, 0.06)], "Visor"
     )
     barra("Halo", (0, 0.29, 0.87), (0, 0.39, 0.67), 0.036, "Carbón")
+    # Columna, volante, pantalla y manos ocupan su posición entre el casco y el pilar del halo.
+    barra("Suspensión", (0, 0.41, 0.69), (0, 0.163, 0.815), 0.021, "Carbón")
+    volante = piezas["Volante y guantes"]
+    marco = [
+        (-0.124, 0.16, 0.865),
+        (-0.164, 0.15, 0.847),
+        (-0.168, 0.14, 0.778),
+        (-0.122, 0.132, 0.756),
+        (0.122, 0.132, 0.756),
+        (0.168, 0.14, 0.778),
+        (0.164, 0.15, 0.847),
+        (0.124, 0.16, 0.865),
+    ]
+    for a, b in zip(marco, marco[1:] + marco[:1]):
+        volante.tubo(a, b, 0.016, "Carbón", 10)
+    volante.caja((0, 0.154, 0.783), 0, 0.202, 0.037, 0.067, "Grafito")
+    volante.caja((0, 0.133, 0.798), 0, 0.104, 0.010, 0.041, "Visor")
+    for j in range(9):
+        volante.esferoide(
+            ((j - 4) * 0.012, 0.127, 0.845),
+            (0.004, 0.004, 0.004),
+            "Brotes" if j < 4 else "Ocre" if j < 7 else "Rojo",
+        )
+    for s in (-1, 1):
+        for k, color in enumerate(("Rojo", "Azul", "Ocre")):
+            volante.esferoide(
+                (s * 0.083, 0.132, 0.826 - k * 0.013), (0.005, 0.004, 0.005), color
+            )
+        volante.esferoide((s * 0.152, 0.146, 0.806), (0.033, 0.032, 0.044), "Marfil")
+        volante.tubo(
+            (s * 0.165, 0.115, 0.795),
+            (s * 0.181, 0.062, 0.781),
+            0.028,
+            "Carrocería",
+            10,
+        )
     perfil(
         "Cubierta del motor",
         [
@@ -1096,22 +1499,59 @@ def coche():
         [(-0.523, 0.104, 0.99, 0.14), (-0.507, 0.104, 0.99, 0.14)],
         "Carbón",
     )
+
+    def perfil_ala(nombre, alas, material_ala):
+        # Perfil aerodinámico con borde de ataque redondeado y borde de fuga fino.
+        secciones = []
+        for x, y, z, cuerda, espesor in alas:
+            secciones.append(
+                [
+                    (x, y + l * cuerda, z + h * espesor)
+                    for l, h in (
+                        (0.47, -0.12),
+                        (0.50, 0.17),
+                        (0.43, 0.43),
+                        (0.22, 0.59),
+                        (-0.16, 0.47),
+                        (-0.53, 0.11),
+                        (-0.54, -0.05),
+                        (-0.12, -0.25),
+                        (0.29, -0.37),
+                    )
+                ]
+            )
+        piezas[nombre].anillos(secciones, material_ala)
+
     for i in range(4):
-        piezas["Ala delantera"].caja(
-            (0, 2.46 - i * 0.109, 0.125 + i * 0.041),
-            0,
-            1.90 - i * 0.075,
-            0.14,
-            0.044,
-            "Acento" if i == 3 else "Carbón",
-        )
+        ala = []
+        for t in (-1, -0.80, -0.53, -0.28, 0, 0.28, 0.53, 0.80, 1):
+            a = abs(t)
+            x = t * (0.96 - 0.025 * i)
+            ala.append(
+                (
+                    x,
+                    2.47 - i * 0.12 - 0.13 * a * a,
+                    0.116 + i * 0.049 + 0.095 * a**2,
+                    (0.21 - 0.019 * i) * (0.86 + 0.25 * math.sin(math.pi * a)),
+                    0.053,
+                )
+            )
+        perfil_ala("Ala delantera", ala, "Acento" if i == 3 else "Carbón")
     for lado in (-1, 1):
-        piezas["Ala delantera"].caja(
-            (lado * 0.95, 2.26, 0.13), 0, 0.038, 0.59, 0.205, "Carrocería"
-        )
-        piezas["Ala trasera"].caja(
-            (lado * 0.515, -2.13, 0.50), 0, 0.047, 0.54, 0.42, "Carrocería"
-        )
+        endplate = piezas["Ala delantera"]
+        for v in (0, 1):
+            x = lado * (0.94 + v * 0.027)
+            endplate.forma(
+                [
+                    (x, 2.55, 0.10),
+                    (x, 2.42, 0.25),
+                    (x, 2.08, 0.35),
+                    (x, 1.96, 0.27),
+                    (x, 2.02, 0.125),
+                ],
+                [(0, 1, 2, 3, 4)],
+                "Carrocería",
+            )
         barra(
             "Ala trasera",
             (lado * 0.12, -1.90, 0.39),
@@ -1119,15 +1559,57 @@ def coche():
             0.037,
             "Carbón",
         )
-    for i in range(2):
-        piezas["Ala trasera"].caja(
-            (0, -2.07 - i * 0.19, 0.76 + i * 0.10),
-            0,
-            1.03,
-            0.245,
-            0.072,
-            "Carbón" if i == 0 else "Acento",
+        x = lado * 0.535
+        piezas["Ala trasera"].forma(
+            [
+                (x, -2.31, 0.55),
+                (x, -2.41, 0.83),
+                (x, -2.34, 0.95),
+                (x, -2.07, 0.94),
+                (x, -1.87, 0.74),
+                (x, -1.92, 0.52),
+            ],
+            [(0, 1, 2, 3, 4, 5)],
+            "Carrocería",
         )
+    for i in range(2):
+        ala = []
+        for t in (-1, -0.88, -0.66, -0.35, 0, 0.35, 0.66, 0.88, 1):
+            a = abs(t)
+            ala.append(
+                (
+                    t * 0.54,
+                    -2.04 - i * 0.205 + 0.040 * a * a,
+                    0.756 + i * 0.107 + 0.089 * a**4,
+                    (0.26 if i == 0 else 0.20) * (1 - 0.20 * a),
+                    0.079,
+                )
+            )
+        perfil_ala("Ala trasera", ala, "Carbón" if i == 0 else "Acento")
+    piezas["Actuador DRS"].caja((0, -2.093, 0.792), 0, 0.073, 0.29, 0.085, "Grafito")
+    barra("Actuador DRS", (0, -2.13, 0.84), (0, -2.28, 0.91), 0.021, "Titanio")
+    piezas["Aleta dorsal"].forma(
+        [
+            (-0.017, -0.60, 1.12),
+            (-0.017, -1.21, 0.91),
+            (-0.017, -1.85, 0.63),
+            (-0.017, -1.77, 0.77),
+            (-0.017, -0.98, 1.11),
+        ],
+        [(0, 1, 2, 3, 4)],
+        "Carrocería",
+    )
+    piezas["Aleta dorsal"].forma(
+        [
+            (0.017, -0.60, 1.12),
+            (0.017, -1.21, 0.91),
+            (0.017, -1.85, 0.63),
+            (0.017, -1.77, 0.77),
+            (0.017, -0.98, 1.11),
+        ],
+        [(4, 3, 2, 1, 0)],
+        "Carrocería",
+    )
     for i in range(-3, 4):
         piezas["Suelo y difusor"].caja(
             (i * 0.19, -1.98, 0.10), 0, 0.033, 0.48, 0.175, "Carbón"
@@ -1183,6 +1665,52 @@ def coche():
                 0.016,
                 "Acero",
             )
+    # Lengüetas del difusor, ranuras de refrigeración y costuras del monocasco.
+    for lado in (-1, 1):
+        for j in range(4):
+            piezas["Bordes del suelo"].forma(
+                [
+                    (lado * 0.86, -0.22 - j * 0.19, 0.095),
+                    (lado * 0.99, -0.33 - j * 0.19, 0.10),
+                    (lado * 0.97, -0.52 - j * 0.19, 0.21),
+                    (lado * 0.875, -0.48 - j * 0.19, 0.138),
+                ],
+                [(0, 1, 2, 3)],
+                "Grafito",
+            )
+        for j in range(8):
+            y = -0.42 - j * 0.11
+            piezas["Lamas del pontón"].forma(
+                [
+                    (lado * 0.48, y, 0.744),
+                    (lado * 0.62, y - 0.041, 0.721),
+                    (lado * 0.62, y - 0.062, 0.72),
+                    (lado * 0.48, y - 0.025, 0.743),
+                ],
+                [(0, 1, 2, 3)],
+                "Carbón",
+            )
+        for y in (0.48, 0.69, 0.9):
+            piezas["Suspensión"].tubo(
+                (lado * 0.31, y, 0.432),
+                (lado * 0.318, y + 0.048, 0.432),
+                0.014,
+                "Titanio",
+                7,
+            )
+        piezas["Luz trasera"].caja(
+            (lado * 0.53, -2.255, 0.675), 0, 0.040, 0.026, 0.181, "Rojo"
+        )
+    piezas["Casco del piloto"].forma(
+        [
+            (-0.13, -0.31, 1.007),
+            (-0.122, -0.23, 1.022),
+            (0.122, -0.23, 1.022),
+            (0.129, -0.31, 1.007),
+        ],
+        [(0, 1, 2, 3)],
+        "Acento",
+    )
     for nombre, l in piezas.items():
         obj = l.objeto(nombre, c)
         if nombre.startswith(("Delantera", "Trasera")):
@@ -1195,15 +1723,20 @@ def coche():
             "Cubierta del motor",
             "Ala trasera",
             "Ala delantera",
+            "Casco del piloto",
+            "Visera",
+            "Toma superior",
+            "Admisiones",
         ):
+            for cara in obj.data.polygons:
+                cara.use_smooth = len(cara.vertices) <= 4
             mod = obj.modifiers.new("Cantos de carrocería", "BEVEL")
-            mod.width = 0.021
-            mod.segments = 3
-            mod = obj.modifiers.new("Normales de panel", "WEIGHTED_NORMAL")
-            mod.keep_sharp = True
+            mod.width = 0.009 if nombre.startswith("Ala") else 0.007
+            mod.segments = 2
             bpy.context.view_layer.objects.active = obj
             for nombre_mod in [mod.name for mod in obj.modifiers]:
                 bpy.ops.object.modifier_apply(modifier=nombre_mod)
+    arte_monza.fibra_coche(c, material)
     bpy.context.scene["frente_gltf"] = "-Z"
     guardar("monoplaza")
 

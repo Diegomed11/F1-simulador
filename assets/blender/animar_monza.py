@@ -109,6 +109,27 @@ def animar():
     if not bpy.data.objects.get("Ruta_S1"):
         raise RuntimeError("Abrir el .blend de Monza antes de hornear la carrera.")
     muestras, carrera = obtener_muestras()
+    lentes = bpy.data.objects.get("Lentes de salida")
+    if lentes:
+        for fotograma, apagadas in ((1, False), (2, True)):
+            lentes.hide_render = apagadas
+            lentes.hide_viewport = apagadas
+            for via in ("hide_render", "hide_viewport"):
+                lentes.keyframe_insert(data_path=via, frame=fotograma)
+    bandera = bpy.data.objects.get("Paneles de bandera")
+    if bandera:
+        paso = {1: 0}
+        for cruce in carrera["cruces"]:
+            if cruce["sector"] == 3:
+                paso.setdefault(cruce["vuelta"] + 1, cruce["reloj_ms"])
+        for vuelta in carrera["ambiente"]:
+            if vuelta["vuelta"] not in paso:
+                continue
+            fotograma = 1 + round(paso[vuelta["vuelta"]] * FPS / 1000)
+            bandera.hide_render = not vuelta["graves"]
+            bandera.hide_viewport = not vuelta["graves"]
+            for via in ("hide_render", "hide_viewport"):
+                bandera.keyframe_insert(data_path=via, frame=fotograma)
     with bpy.data.libraries.load(
         str(ROOT / "assets/blender/monoplaza.blend"), link=False
     ) as (src, dst):
@@ -116,6 +137,8 @@ def animar():
     piezas = [p for p in dst.objects if p and p.type == "MESH"]
     ruedas = {}
     for p in piezas:
+        if p.name.startswith("Volante y guantes"):
+            p.data.transform(Matrix.Translation(Vector((0, -0.148, -0.810))))
         if p.name.startswith(("Delantera", "Trasera")):
             y = 1.53 if p.name.startswith("Delantera") else -1.63
             centro = Vector((-0.8 if "izquierda" in p.name else 0.8, y, 0.365))
@@ -144,6 +167,9 @@ def animar():
             o.name = codigo + " · " + pieza.name
             c.objects.link(o)
             o.parent = auto
+            if pieza.name.startswith("Volante y guantes"):
+                o.location = (0, 0.148, 0.810)
+                conectar(o, "rotation_euler", 1, auto, "direccion", "-2.45*direccion")
             if pieza.name in ruedas:
                 o.location = ruedas[pieza.name]
                 conectar(o, "rotation_euler", 0, auto, "metros", "-metros / 0.365")
@@ -184,6 +210,28 @@ def animar():
         o.parent = auto
         o.location = (0, 1.06, 0.677)
         o.rotation_euler = (math.radians(-8), 0, 0)
+        nombres = {
+            "Red Bull Racing Honda RBPT": "RED BULL",
+            "Aston Martin Aramco Mercedes": "ASTON MARTIN",
+            "Kick Sauber Ferrari": "KICK SAUBER",
+        }
+        equipo = nombres.get(f["equipo"], f["equipo"].split()[0].upper())
+        negro = bpy.data.materials.get("PW · Carbón")
+        ala = bpy.data.curves.new("Rotulación del alerón " + codigo, "FONT")
+        ala.body = equipo
+        ala.align_x = "CENTER"
+        ala.align_y = "CENTER"
+        ala.size = 0.115
+        ala.resolution_u = 3
+        if negro:
+            ala.materials.append(negro)
+        rotulo = bpy.data.objects.new(codigo + " · Equipo", ala)
+        c.objects.link(rotulo)
+        rotulo.parent = auto
+        rotulo.location = (0, -2.239, 0.913)
+        rotulo.rotation_euler.x = math.radians(5)
+        escala = min(1, 0.98 / (max(3, len(equipo)) * 0.084))
+        rotulo.scale = (escala, 0.72, 1)
         k = f["claves"]
         if not k:
             auto.scale = (0, 0, 0)
@@ -250,29 +298,84 @@ def animar():
             )
             scene.camera = obj
             scene.timeline_markers.new("Salida", frame=1).camera = obj
+            objetivo = bpy.data.objects.new("Centro de seguimiento de Sainz", None)
+            c.objects.link(objetivo)
+            objetivo.parent = auto
+            objetivo.location = (0, 0.12, 0.57)
 
             def camara(nombre, pos):
                 cam = bpy.data.cameras.new(nombre)
                 cam.lens = 34
+                cam.clip_end = 2100
                 toma = bpy.data.objects.new(nombre, cam)
                 c.objects.link(toma)
                 toma.location = pos
                 mira = toma.constraints.new("TRACK_TO")
-                mira.target = auto
+                mira.target = objetivo
                 mira.track_axis = "TRACK_NEGATIVE_Z"
                 mira.up_axis = "UP_Y"
                 return toma
 
-            x = min(k, key=lambda x: abs(x[0] - 11000))
+            def teleobjetivo(toma, desde, hasta, ancho, apertura):
+                # Conserva el coche y su rival en cuadro al pasar frente a la tribuna.
+                for muestra in k:
+                    t, px, py, pz = muestra[:4]
+                    if t < desde - 300:
+                        continue
+                    if t > hasta + 300:
+                        break
+                    distancia = (toma.location - Vector((px, py, pz + 0.57))).length
+                    toma.data.lens = max(
+                        27, min(185, 36 * distancia / (ancho + apertura * distancia))
+                    )
+                    toma.data.keyframe_insert("lens", frame=frame(t))
+
+            x = min(k, key=lambda x: abs(x[5] - 941))
+            frenada = x[0]
             exterior = camara(
                 "Tribuna · primera frenada",
-                (x[1] + 13 * math.cos(x[4]), x[2] + 13 * math.sin(x[4]), 4.5),
+                (x[1] + 16 * math.cos(x[4]), x[2] + 16 * math.sin(x[4]), 5.3),
             )
+            teleobjetivo(exterior, frenada - 1650, frenada + 2300, 12, 0.085)
             scene.timeline_markers.new(
-                "Primera frenada", frame=round(frame(8500))
+                "Primera frenada", frame=round(frame(frenada - 1650))
             ).camera = exterior
             scene.timeline_markers.new(
-                "Persecución", frame=round(frame(14500))
+                "Persecución", frame=round(frame(frenada + 2300))
+            ).camera = obj
+            lateral = camara("Lateral de Sainz", (0, 0, 0))
+            lateral.constraints.clear()
+            lateral.parent = auto
+            lateral.location = (5.3, 3.45, 1.68)
+            lateral.rotation_euler = (
+                (Vector((0, 0, 0.54)) - lateral.location)
+                .to_track_quat("-Z", "Y")
+                .to_euler()
+            )
+            lateral.data.lens = 33
+            scene.timeline_markers.new(
+                "Detalle del monoplaza", frame=round(frame(frenada + 3900))
+            ).camera = lateral
+            scene.timeline_markers.new(
+                "Camino de Lesmo", frame=round(frame(frenada + 8100))
+            ).camera = obj
+            cruce_puente = min(k, key=lambda x: abs(x[5] - 3555))
+            h = cruce_puente[4]
+            x, y = cruce_puente[1:3]
+            cima = camara(
+                "Serraglio · paso bajo el óvalo",
+                (
+                    x + 28 * math.cos(h) - 36 * math.sin(h),
+                    y + 28 * math.sin(h) + 36 * math.cos(h),
+                    25,
+                ),
+            )
+            teleobjetivo(cima, cruce_puente[0] - 2300, cruce_puente[0] + 1750, 26, 0.18)
+            scene.timeline_markers.new(
+                "Óvalo histórico", frame=round(frame(cruce_puente[0] - 2300))
+            ).camera = cima
+            scene.timeline_markers.new(
+                "De Serraglio a Ascari", frame=round(frame(cruce_puente[0] + 1750))
             ).camera = obj
             for a, b in f["servicios"]:
                 x = min(k, key=lambda x: abs(x[0] - (a + b) / 2))

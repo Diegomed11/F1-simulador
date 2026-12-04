@@ -13,6 +13,7 @@ const [fuente, archivo] = process.argv.slice(2);
 const carrera = JSON.parse(readFileSync(fuente, "utf8")) as {
   inscritos: Inscrito[];
   cruces: Cruce[];
+  incidentes_graves?: { piloto: string; reloj_ms: number }[];
 };
 const bytes = readFileSync(
   new URL("../public/models/monza_2024.glb", import.meta.url),
@@ -53,7 +54,13 @@ const curvas = new Map(
   carrera.inscritos.map((f) => [f.piloto, [] as number[][]]),
 );
 for (const t of [...tiempos].sort((a, b) => a - b)) {
-  situarParrilla(rutas, carrera.inscritos, pasos, t).forEach((pose, i) => {
+  situarParrilla(
+    rutas,
+    carrera.inscritos,
+    pasos,
+    t,
+    carrera.incidentes_graves,
+  ).forEach((pose, i) => {
     if (!pose) return;
     const fila = curvas.get(carrera.inscritos[i].piloto)!,
       prev = fila.at(-1);

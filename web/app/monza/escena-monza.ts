@@ -1,6 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -27,18 +28,6 @@ export function capasParque(parque: T.Object3D) {
     )
       o.layers.enable(2);
   });
-}
-
-export function mesaEstudio() {
-  const m = new T.Mesh(
-    new T.PlaneGeometry(15000, 15000),
-    new T.MeshStandardMaterial({ color: "#31494c", roughness: 1 }),
-  );
-  m.rotation.x = -Math.PI / 2;
-  m.position.y = -56;
-  m.receiveShadow = true;
-  m.layers.set(2);
-  return m;
 }
 
 // Las gotas siguen el volumen de la cámara. El reloj de carrera mantiene quieta la lluvia en pausa.
@@ -71,87 +60,6 @@ export function lluviaDePista() {
   lluvia.frustumCulled = false;
   lluvia.visible = false;
   return lluvia;
-}
-
-export function referenciasMonza(
-  rutas: ReturnType<typeof import("./trayectorias").leerRutas>,
-) {
-  const grupo = new T.Group();
-  const tramos: [string, number, number, number, number][] = [
-    ["RETTIFILO", 0, 985, 112, 65],
-    ["LESMO", 1, 970, -100, 40],
-    ["ASCARI", 2, 285, 85, -55],
-    ["PARABOLICA", 2, 1570, 35, 85],
-  ];
-  for (const [nombre, sector, d, x, z] of tramos) {
-    const pie = rutas.sectores[sector].posicion(d).p,
-      cartel = pie.clone().add(new T.Vector3(x, 18, z));
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 64;
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "rgba(24,46,44,.92)";
-    ctx.fillRect(0, 0, 256, 64);
-    ctx.fillStyle = ["#e3ae67", "#76c7be", "#8cb0e2"][sector];
-    ctx.fillRect(0, 0, 8, 64);
-    ctx.fillStyle = "#f6f7e9";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = "600 33px Arial";
-    ctx.fillText(nombre, 132, 34);
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    const sprite = new T.Sprite(
-      new T.SpriteMaterial({ map, depthTest: false, toneMapped: false }),
-    );
-    sprite.position.copy(cartel);
-    sprite.scale.set(160, 40, 1);
-    sprite.layers.set(2);
-    sprite.renderOrder = 2;
-    grupo.add(sprite);
-    const linea = new T.Line(
-      new T.BufferGeometry().setFromPoints([pie.clone().setY(2), cartel]),
-      new T.LineBasicMaterial({ color: "#304839" }),
-    );
-    linea.layers.set(2);
-    grupo.add(linea);
-  }
-  return grupo;
-}
-
-export function encuadrarMapa(
-  camara: T.OrthographicCamera,
-  ancho: number,
-  alto: number,
-  recorrido?: T.Vector3[],
-) {
-  const aspecto = ancho / Math.max(1, alto);
-  const angulo = T.MathUtils.degToRad(
-    T.MathUtils.clamp(12 + 41 * (aspecto - 1), 6, 64),
-  );
-  camara.position.set(2700 * Math.sin(angulo), 3600, 2700 * Math.cos(angulo));
-  camara.lookAt(0, 0, 0);
-  camara.updateMatrixWorld(true);
-  const caja = new T.Box3();
-  const perfil =
-    recorrido ??
-    [-700, 700].flatMap((x) =>
-      [-1162, 1162].map((z) => new T.Vector3(x, 0, z)),
-    );
-  for (const p of perfil)
-    caja.expandByPoint(p.clone().applyMatrix4(camara.matrixWorldInverse));
-  const tam = caja.getSize(new T.Vector3()),
-    centro = caja.getCenter(new T.Vector3()),
-    margen = recorrido ? 115 : 15;
-  const mitad =
-    Math.max(tam.y / 2 + margen, (tam.x / 2 + margen) / aspecto) * 1.035;
-  camara.left = centro.x - mitad * aspecto;
-  camara.right = centro.x + mitad * aspecto;
-  camara.top = centro.y + mitad;
-  camara.bottom = centro.y - mitad;
-  camara.near = 600;
-  camara.far = 7600;
-  camara.updateProjectionMatrix();
 }
 
 // Siluetas tridimensionales legibles en la vista general. La cámara de pista usa el GLB detallado.
@@ -216,7 +124,11 @@ export function cochesDeMaqueta(colores: string[]) {
   ];
 }
 
-export function ambienteParque(renderer: T.WebGLRenderer, scene: T.Scene) {
+export function ambienteParque(
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  cambio?: () => void,
+) {
   const pmrem = new T.PMREMGenerator(renderer),
     habitacion = new RoomEnvironment();
   const reflejos = pmrem.fromScene(habitacion, 0.035);
@@ -259,11 +171,84 @@ export function ambienteParque(renderer: T.WebGLRenderer, scene: T.Scene) {
   const panorama = new T.CanvasTexture(canvas);
   panorama.mapping = T.EquirectangularReflectionMapping;
   panorama.colorSpace = T.SRGBColorSpace;
+  const boveda = new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    depthTest: false,
+    uniforms: {
+      sol: { value: panorama as T.Texture },
+      nubes: { value: panorama as T.Texture },
+      agua: { value: 0 },
+    },
+    vertexShader: `varying vec3 rumbo;void main(){
+      rumbo=position;vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+      gl_Position=clip.xyww;
+    }`,
+    fragmentShader: `varying vec3 rumbo;uniform sampler2D sol,nubes;uniform float agua;
+    void main(){
+      vec3 dir=normalize(rumbo);vec2 uv=vec2(atan(dir.z,dir.x)*.1591549431+.5,asin(clamp(dir.y,-1.,1.))*.3183098862+.5);
+      vec3 dia=texture2D(sol,uv).rgb*.93, lluvia=texture2D(nubes,uv).rgb*.72;
+      gl_FragColor=vec4(mix(dia,lluvia,agua),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  });
+  const domo = new T.Mesh(new T.SphereGeometry(1, 24, 12), boveda);
+  domo.layers.set(7);
+  domo.frustumCulled = false;
+  domo.renderOrder = -100;
+  scene.add(domo);
+  let seco: T.DataTexture | undefined, humedo: T.DataTexture | undefined;
+  let cerrado = false,
+    pidioMojado = false;
+  function cargar(mojado: boolean) {
+    new HDRLoader().load(
+      "/models/parque/cielo-" + (mojado ? "lluvia" : "seco") + ".hdr",
+      (textura) => {
+        if (cerrado) {
+          textura.dispose();
+          return;
+        }
+        textura.mapping = T.EquirectangularReflectionMapping;
+        if (mojado) {
+          humedo = textura;
+          boveda.uniforms.nubes.value = textura;
+        } else {
+          seco = textura;
+          boveda.uniforms.sol.value = textura;
+        }
+        cambio?.();
+      },
+      undefined,
+      () => {
+        /* El cielo generado queda disponible si falla la imagen. */
+      },
+    );
+  }
+  cargar(false);
   return {
-    panorama,
+    get panorama() {
+      return seco ?? panorama;
+    },
+    cielo(agua: number, precipita: boolean) {
+      boveda.uniforms.agua.value = agua;
+      if (precipita && !pidioMojado) {
+        pidioMojado = true;
+        cargar(true);
+      }
+      const mapa = agua > 0.5 ? humedo : seco;
+      scene.environment = mapa ?? reflejos.texture;
+      scene.environmentIntensity = mapa ? 0.58 : 0.38;
+      return mapa ?? panorama;
+    },
     dispose() {
+      cerrado = true;
+      domo.geometry.dispose();
+      boveda.dispose();
       reflejos.dispose();
       panorama.dispose();
+      seco?.dispose();
+      humedo?.dispose();
     },
   };
 }

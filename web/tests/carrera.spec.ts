@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Object3D } from "three";
+import { aguaEnPista } from "../app/monza/agua-visual";
 import {
   leerRutas,
   situar,
@@ -24,6 +25,60 @@ function rutasDelModelo() {
   }
   return leerRutas(root);
 }
+
+test("lluvia, secado y derrape respetan el instante del suceso y los cruces", () => {
+  const superficies = ["seca", "mojada", "humeda", "humeda", "seca"].map(
+    (superficie) => ({ superficie }),
+  );
+  const marcas = [0, 90000, 180000, 270000, 360000];
+  expect(aguaEnPista(superficies, marcas, 89999)).toEqual({
+    agua: 0,
+    lluvia: 0,
+  });
+  expect(aguaEnPista(superficies, marcas, 99000)).toEqual({
+    agua: 1,
+    lluvia: 1,
+  });
+  const secando = aguaEnPista(superficies, marcas, 186000);
+  expect(secando.agua).toBeGreaterThan(0.48);
+  expect(secando.lluvia).toBe(0);
+  expect(aguaEnPista(superficies, marcas, 276000)).toEqual({
+    agua: 0.48,
+    lluvia: 0,
+  });
+  expect(aguaEnPista(superficies, marcas, 390000)).toEqual({
+    agua: 0,
+    lluvia: 0,
+  });
+  const rutas = rutasDelModelo(),
+    parrilla = [{ piloto: "LEC", cajon: 4, dorsal: 16, equipo: "Ferrari" }];
+  const pasos = new Map<string, Cruce[]>([
+    [
+      "LEC",
+      [
+        {
+          piloto: "LEC",
+          vuelta: 1,
+          sector: 1,
+          compuesto: "MEDIUM",
+          contexto: "pista",
+          estado: "en_carrera",
+          carril_ms: 0,
+          reloj_ms: 32000,
+          parcial_ms: 32000,
+        },
+      ],
+    ],
+  ]);
+  for (const t of [9999, 11200, 15001]) {
+    const normal = situarParrilla(rutas, parrilla, pasos, t)[0]!;
+    const conImpacto = situarParrilla(rutas, parrilla, pasos, t, [
+      { piloto: "LEC", reloj_ms: 10000 },
+    ])[0]!;
+    expect(conImpacto.progreso).toBe(normal.progreso);
+    expect(conImpacto.p.distanceTo(normal.p) > 1).toBe(t === 11200);
+  }
+});
 
 test("la ruta pasa por el box asignado y respeta los dos relojes de sector", () => {
   const r = rutasDelModelo();

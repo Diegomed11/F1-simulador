@@ -1,6 +1,7 @@
 """Acabados del parque, equipo de boxes y preparación del diorama para tiempo real."""
 
 import math
+import json
 import struct
 import tempfile
 import zlib
@@ -32,6 +33,19 @@ def iluminar(scene, c, estudio):
         cielo.sun_rotation = math.radians(145)
     mundo.node_tree.links.new(cielo.outputs[0], bg.inputs[0])
     bg.inputs["Strength"].default_value = 0.22
+    if not estudio:
+        hdr = (
+            Path(__file__).resolve().parents[2]
+            / "web/public/models/parque/cielo-seco.hdr"
+        )
+        entorno = nodos.get("Cielo fotográfico") or nodos.new(
+            "ShaderNodeTexEnvironment"
+        )
+        entorno.name = "Cielo fotográfico"
+        entorno.image = bpy.data.images.get(hdr.name) or bpy.data.images.load(str(hdr))
+        entorno.image.pack()
+        mundo.node_tree.links.new(entorno.outputs[0], bg.inputs[0])
+        bg.inputs["Strength"].default_value = 0.42
     luz = bpy.data.lights.new("Sol de la tarde", "SUN")
     luz.energy = 3
     luz.angle = math.radians(5)
@@ -53,6 +67,12 @@ def iluminar(scene, c, estudio):
 
 def rotulo(c, pista, s, lateral, z, texto, tamano, material):
     _, u, _ = pista.marco(s)
+    rotulo_fachada(
+        c, pista.punto(s, lateral, z), (-u.x, -u.y, 0), texto, tamano, material
+    )
+
+
+def rotulo_fachada(c, punto, normal, texto, tamano, material):
     fuente = bpy.data.curves.new(texto, "FONT")
     fuente.body = texto
     fuente.align_x = "CENTER"
@@ -64,8 +84,8 @@ def rotulo(c, pista, s, lateral, z, texto, tamano, material):
     fuente.materials.append(material)
     o = bpy.data.objects.new("Rótulo · " + texto, fuente)
     c.objects.link(o)
-    o.location = pista.punto(s, lateral, z)
-    o.rotation_euler = Vector((-u.x, -u.y, 0)).to_track_quat("Z", "Y").to_euler()
+    o.location = punto
+    o.rotation_euler = Vector(normal).to_track_quat("Z", "Y").to_euler()
     # Guardar letras como malla también al exportar con Blender en segundo plano.
     dg = bpy.context.evaluated_depsgraph_get()
     m = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
@@ -102,7 +122,28 @@ def box(c, pits, j, equipo, i, Lote, lotes, material):
     for lateral in (1, 2, 3):
         q = centro + derecha * 7 + u * (lateral * 1.15 - 2)
         for h in (0.04, 0.38, 0.72):
-            base.esferoide((*q, h + 0.18), (0.48, 0.48, 0.2), "Neumático")
+            perfiles = (
+                (0.247, 0.03),
+                (0.327, 0.002),
+                (0.361, 0.034),
+                (0.367, 0.16),
+                (0.356, 0.295),
+                (0.327, 0.322),
+                (0.247, 0.307),
+                (0.247, 0.03),
+            )
+            for (r1, h1), (r2, h2) in zip(perfiles, perfiles[1:]):
+                for k in range(20):
+                    vs = [
+                        (q.x + r * math.cos(a), q.y + r * math.sin(a), h + z)
+                        for r, z, a in (
+                            (r1, h1, k * TAU / 20),
+                            (r1, h1, (k + 1) * TAU / 20),
+                            (r2, h2, (k + 1) * TAU / 20),
+                            (r2, h2, k * TAU / 20),
+                        )
+                    ]
+                    base.forma(vs, [(0, 1, 2, 3)], "Neumático")
 
     def pieza(l, rol, lado, y, x, z):
         o = l.objeto(f"Box {nombre} · {rol} {lado} {y:.1f}", c)
@@ -112,6 +153,9 @@ def box(c, pits, j, equipo, i, Lote, lotes, material):
         o["equipo_box"] = equipo
         o["gesto_box"] = rol
         o["lado_box"] = lado
+        if rol != "gato":
+            for cara in o.data.polygons:
+                cara.use_smooth = cara.loop_total <= 4
         return o
 
     for lado in (-1, 1):
@@ -122,11 +166,29 @@ def box(c, pits, j, equipo, i, Lote, lotes, material):
                 l.tubo((0.09 * lado, dy, 0.24), (-0.13 * lado, dy, 0.49), 0.095, color)
             pieza(l, "rodillas", lado, y, 1.68 * lado, 0)
             l = Lote()
-            l.esferoide((0.025 * lado, 0, 0.26), (0.195, 0.24, 0.34), color)
-            l.esferoide((-0.13 * lado, 0, 0.64), (0.18, 0.18, 0.195), "Marfil")
-            l.esferoide((-0.263 * lado, 0, 0.665), (0.065, 0.158, 0.082), "Visor")
+            l.esferoide((0.025 * lado, 0, 0.26), (0.175, 0.235, 0.30), color, 16)
+            l.esferoide((0.046 * lado, 0, 0.086), (0.18, 0.198, 0.068), "Grafito", 14)
+            l.esferoide((-0.007 * lado, 0, 0.50), (0.105, 0.107, 0.102), "Carbón", 14)
+            l.esferoide((-0.11 * lado, 0, 0.624), (0.155, 0.145, 0.177), "Marfil", 20)
+            l.esferoide((-0.221 * lado, 0, 0.644), (0.060, 0.141, 0.061), "Visor", 18)
+            l.esferoide((-0.232 * lado, 0, 0.568), (0.042, 0.116, 0.048), color, 14)
+            l.tubo(
+                (0.085 * lado, -0.167, 0.422),
+                (0.085 * lado, 0.167, 0.422),
+                0.018,
+                "Marfil",
+                8,
+            )
+            for oreja in (-1, 1):
+                l.esferoide(
+                    (-0.091 * lado, oreja * 0.138, 0.638),
+                    (0.059, 0.014, 0.055),
+                    "Grafito",
+                    12,
+                )
             for dy in (-0.17, 0.17):
-                l.tubo((0, dy, 0.44), (-0.22 * lado, dy, 0.22), 0.074, color)
+                l.esferoide((0, dy, 0.411), (0.081, 0.089, 0.084), color, 14)
+                l.tubo((0, dy, 0.44), (-0.22 * lado, dy, 0.22), 0.070, color)
                 l.tubo(
                     (-0.22 * lado, dy, 0.22),
                     (-0.51 * lado, dy * 0.48, 0.05),
@@ -137,6 +199,16 @@ def box(c, pits, j, equipo, i, Lote, lotes, material):
                     (-0.52 * lado, dy * 0.48, 0.055), (0.073, 0.069, 0.07), "Carbón"
                 )
             l.tubo((-0.49 * lado, 0, 0.04), (-0.68 * lado, 0, 0.03), 0.079, "Acero")
+            l.tubo(
+                (-0.51 * lado, 0, 0.040), (-0.48 * lado, 0, -0.051), 0.028, "Grafito", 8
+            )
+            l.tubo(
+                (-0.48 * lado, 0, -0.051),
+                (-0.36 * lado, 0.100, -0.16),
+                0.014,
+                "Carbón",
+                7,
+            )
             pieza(l, "pistola", lado, y, 1.68 * lado, 0.42)
     for y in (-2.65, 2.85):
         signo = 1 if y > 0 else -1
@@ -145,7 +217,54 @@ def box(c, pits, j, equipo, i, Lote, lotes, material):
         l.tubo((0, 0, 0.14), (0, signo * 0.76, 0.87), 0.045, "Acero")
         for lado in (-1, 1):
             l.esferoide((lado * 0.29, 0, 0.09), (0.068, 0.1, 0.1), "Neumático")
-        pieza(l, "gato", signo, y, 0, 0)
+        # Los dos operarios sostienen el mango y acompañan la retirada del gato.
+        for lado in (-1, 1):
+            l.esferoide(
+                (lado * 0.14, signo * 0.92, 0.089), (0.096, 0.17, 0.080), "Carbón", 14
+            )
+            l.tubo(
+                (lado * 0.14, signo * 0.96, 0.17),
+                (lado * 0.15, signo * 0.90, 0.60),
+                0.077,
+                color,
+                10,
+            )
+            l.tubo(
+                (lado * 0.15, signo * 0.90, 0.60),
+                (lado * 0.11, signo * 0.84, 0.88),
+                0.092,
+                color,
+                10,
+            )
+        l.esferoide((0, signo * 0.83, 1.06), (0.235, 0.159, 0.32), color, 18)
+        l.esferoide((0, signo * 0.86, 0.87), (0.218, 0.139, 0.061), "Grafito", 16)
+        l.esferoide((0, signo * 0.75, 1.50), (0.148, 0.152, 0.176), "Marfil", 20)
+        l.esferoide((0, signo * 0.635, 1.514), (0.137, 0.057, 0.055), "Visor", 16)
+        for lado in (-1, 1):
+            l.tubo(
+                (lado * 0.184, signo * 0.82, 1.26),
+                (lado * 0.218, signo * 0.66, 1.07),
+                0.065,
+                color,
+                10,
+            )
+            l.tubo(
+                (lado * 0.218, signo * 0.66, 1.07),
+                (lado * 0.108, signo * 0.73, 0.89),
+                0.050,
+                color,
+                10,
+            )
+            l.esferoide(
+                (lado * 0.106, signo * 0.74, 0.88), (0.054, 0.055, 0.05), "Carbón", 14
+            )
+        l.tubo(
+            (-0.17, signo * 0.76, 0.87), (0.17, signo * 0.76, 0.87), 0.029, "Acero", 8
+        )
+        operario = pieza(l, "gato", signo, y, 0, 0)
+        for cara in operario.data.polygons:
+            if cara.loop_total == 4 and cara.index > 70:
+                cara.use_smooth = True
 
 
 def parque(c, pista, lotes, material):
@@ -213,15 +332,446 @@ def parque(c, pista, lotes, material):
             l.caja((*q, 2.85), ang, 0.18, 0.23, 3.12, "Acero")
 
 
+def publico(c, Lote, asistentes):
+    """Las personas reutilizan 18 mallas. Blender exporta matrices EXT_mesh_gpu_instancing."""
+    ropa = ("Tifosi", "Grana", "Crema", "Marfil", "Azul", "Carbón")
+    piel = ("Arena", "Piel oliva", "Piel oscura")
+    mallas = []
+    for i in range(18):
+        l = Lote()
+        tono = ropa[i % len(ropa)]
+        cara = piel[i // 6]
+        l.esferoide((0, -0.045, 0.48), (0.218, 0.155, 0.29), tono)
+        l.esferoide((0, -0.06, 0.846), (0.114, 0.113, 0.145), cara)
+        l.esferoide(
+            (0, -0.038, 0.936),
+            (0.115, 0.116, 0.068),
+            ("Tifosi", "Carbón", "Cabello")[i % 3],
+        )
+        if i % 3 != 2:
+            l.caja((0, -0.152, 0.934), 0, 0.155, 0.088, 0.014, tono)
+        for lado in (-1, 1):
+            l.tubo(
+                (lado * 0.16, -0.04, 0.64), (lado * 0.22, -0.16, 0.40), 0.072, tono, 6
+            )
+            l.tubo(
+                (lado * 0.22, -0.16, 0.40), (lado * 0.14, -0.32, 0.36), 0.050, cara, 6
+            )
+            l.tubo(
+                (lado * 0.087, -0.055, 0.255),
+                (lado * 0.12, -0.38, 0.234),
+                0.080,
+                "Carbón",
+                6,
+            )
+            l.tubo(
+                (lado * 0.12, -0.38, 0.234),
+                (lado * 0.13, -0.43, 0.015),
+                0.065,
+                "Asiento oscuro",
+                6,
+            )
+        o = l.objeto(f"Afición {i:02}", c)
+        m = o.data
+        vert = m.color_attributes.new(name="Tinte", type="BYTE_COLOR", domain="CORNER")
+        color = np.empty((len(m.loops), 4), dtype=np.float32)
+        for f in m.polygons:
+            color[f.loop_start : f.loop_start + f.loop_total] = m.materials[
+                f.material_index
+            ].diffuse_color
+        vert.data.foreach_set("color", color.ravel())
+        m.color_attributes.active_color = vert
+        mat = bpy.data.materials.get(f"Espectadores {i:02}") or bpy.data.materials.new(
+            f"Espectadores {i:02}"
+        )
+        mat.use_nodes = True
+        mat["publico"] = i
+        nodo = mat.node_tree.nodes.get("Camisetas") or mat.node_tree.nodes.new(
+            "ShaderNodeVertexColor"
+        )
+        nodo.name = "Camisetas"
+        nodo.layer_name = "Tinte"
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        bsdf.inputs["Roughness"].default_value = 0.89
+        mat.node_tree.links.new(nodo.outputs[0], bsdf.inputs["Base Color"])
+        m.materials.clear()
+        m.materials.append(mat)
+        mallas.append(m)
+        bpy.data.objects.remove(o, do_unlink=True)
+    padres = {}
+    for stand, p, ang, i, escala in asistentes:
+        if stand not in padres:
+            padre = bpy.data.objects.new(f"Grada · {stand:.0f} m", None)
+            c.objects.link(padre)
+            padres[stand] = padre
+        o = bpy.data.objects.new(f"Afición {i:02}", mallas[i])
+        c.objects.link(o)
+        o.parent = padres[stand]
+        o.location = p
+        o.rotation_euler.z = ang
+        o.scale = (escala,) * 3
+
+
+def suelo_nativo(c):
+    raiz = Path(__file__).resolve().parents[2]
+    registro = json.loads(
+        (raiz / "web/public/models/parque/registro.json").read_text(encoding="utf8")
+    )
+    afin = np.array(registro["afin"])
+    inv = np.linalg.inv(afin[:, :2])
+    vertices = []
+    for u, v in ((0, 1), (1, 1), (1, 0), (0, 0)):
+        x, z = inv @ (
+            np.array([u * registro["ancho"], v * registro["alto"]]) - afin[:, 2]
+        )
+        vertices.append((x, -z, -0.145))
+    mat = bpy.data.materials.get("Parque AGEA · pista") or bpy.data.materials.new(
+        "Parque AGEA · pista"
+    )
+    mat.use_nodes = True
+    nt = mat.node_tree
+    for nodo in list(nt.nodes):
+        if nodo.type not in {"BSDF_PRINCIPLED", "OUTPUT_MATERIAL"}:
+            nt.nodes.remove(nodo)
+    tex = nt.nodes.get("Ortofoto") or nt.nodes.new("ShaderNodeTexImage")
+    tex.name = "Ortofoto"
+    tex.image = bpy.data.images.get("parque_2024.jpg") or bpy.data.images.load(
+        str(raiz / "assets/blender/texturas/parque_2024.jpg")
+    )
+    tex.image.pack()
+    bsdf = nt.nodes.get("Principled BSDF")
+    # La ortofoto conserva el color y el doble detalle de escala métrica da textura al primer plano.
+    esc = nt.nodes.new("ShaderNodeVectorMath")
+    esc.operation = "SCALE"
+    esc.inputs["Scale"].default_value = 0.39
+    nt.links.new(
+        nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"], esc.inputs[0]
+    )
+    detalle = nt.nodes.new("ShaderNodeTexImage")
+    ruta = raiz / "web/public/models/parque/suelo-detalle.png"
+    detalle.image = bpy.data.images.get(ruta.name) or bpy.data.images.load(str(ruta))
+    detalle.image.colorspace_settings.name = "Non-Color"
+    detalle.image.pack()
+    nt.links.new(esc.outputs[0], detalle.inputs[0])
+    base = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(tex.outputs[0], base.inputs[0])
+    canales = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(detalle.outputs[0], canales.inputs[0])
+    verde = nt.nodes.new("ShaderNodeMath")
+    verde.operation = "SUBTRACT"
+    nt.links.new(base.outputs["Green"], verde.inputs[0])
+    nt.links.new(base.outputs["Blue"], verde.inputs[1])
+    mascara = nt.nodes.new("ShaderNodeMapRange")
+    mascara.inputs["From Min"].default_value = 0.012
+    mascara.inputs["From Max"].default_value = 0.12
+    nt.links.new(verde.outputs[0], mascara.inputs[0])
+    micro = nt.nodes.new("ShaderNodeMixRGB")
+    nt.links.new(mascara.outputs[0], micro.inputs[0])
+    nt.links.new(canales.outputs["Green"], micro.inputs[1])
+    nt.links.new(canales.outputs["Red"], micro.inputs[2])
+    mezcla = nt.nodes.new("ShaderNodeMixRGB")
+    mezcla.blend_type = "OVERLAY"
+    mezcla.inputs[0].default_value = 0.56
+    nt.links.new(tex.outputs[0], mezcla.inputs[1])
+    nt.links.new(micro.outputs[0], mezcla.inputs[2])
+    nt.links.new(mezcla.outputs[0], bsdf.inputs["Base Color"])
+    relieve = nt.nodes.new("ShaderNodeBump")
+    relieve.inputs["Strength"].default_value = 0.22
+    relieve.inputs["Distance"].default_value = 0.026
+    nt.links.new(micro.outputs[0], relieve.inputs["Height"])
+    nt.links.new(relieve.outputs[0], bsdf.inputs["Normal"])
+    bsdf.inputs["Roughness"].default_value = 1
+    m = bpy.data.meshes.new("Suelo del parque")
+    m.from_pydata(vertices, [], [(0, 1, 2, 3)])
+    m.materials.append(mat)
+    uv = m.uv_layers.new(name="AGEA")
+    uv.data.foreach_set("uv", [0, 0, 1, 0, 1, 1, 0, 1])
+    o = bpy.data.objects.new("Suelo del parque · AGEA 2024", m)
+    c.objects.link(o)
+    o["solo_blender"] = True
+    o["atribucion"] = registro["credito"]
+    with bpy.data.libraries.load(
+        str(raiz / "assets/blender/parque_monza.blend"), link=False
+    ) as (src, dst):
+        dst.objects = [
+            n for n in src.objects if n.startswith(("Serraglio ·", "Podio ·"))
+        ]
+    for pieza in dst.objects:
+        c.objects.link(pieza)
+        pieza["solo_blender"] = True
+    # El visor carga la misma imagen del GLB aéreo y comparte esa textura en la cámara de pista.
+    bpy.data.objects["Terreno"].hide_render = True
+    bpy.data.objects["Terreno"].hide_set(True)
+
+
+def cerramientos(c, pista, distancia_valla):
+    mat = bpy.data.materials.get("Malla romboidal") or bpy.data.materials.new(
+        "Malla romboidal"
+    )
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    img = nt.nodes.get("Alambre") or nt.nodes.new("ShaderNodeTexImage")
+    img.name = "Alambre"
+    ruta = Path(__file__).parent / "texturas/malla-romboidal.png"
+    img.image = bpy.data.images.get(ruta.name) or bpy.data.images.load(str(ruta))
+    img.image.pack()
+    nt.links.new(img.outputs["Color"], bsdf.inputs["Base Color"])
+    corte = nt.nodes.get("Trama") or nt.nodes.new("ShaderNodeMath")
+    corte.name = "Trama"
+    corte.operation = "GREATER_THAN"
+    corte.inputs[1].default_value = 0.29
+    nt.links.new(img.outputs["Alpha"], corte.inputs[0])
+    nt.links.new(corte.outputs[0], bsdf.inputs["Alpha"])
+    bsdf.inputs["Metallic"].default_value = 0.37
+    bsdf.inputs["Roughness"].default_value = 0.65
+    tramos = (
+        (0, 317, 1),
+        (791, 1101, 1),
+        (1120, 1270, -1),
+        (2080, 2400, 1),
+        (2690, 2790, -1),
+        (2890, 3080, 1),
+        (3840, 4110, -1),
+        (4980, 5270, 1),
+        (pista.total - 223, pista.total, 1),
+    )
+    for inicio, fin, lado in tramos:
+        vs = []
+        caras = []
+        uvs = []
+        for s in range(int(inicio // 8) * 8, int(fin) - 7, 8):
+            if s % 160 >= 104:
+                continue
+            for a, b in ((1.04, 3.21), (3.21, 3.53)):
+                q = len(vs)
+                for d, h in ((s, a), (s + 8, a), (s + 8, b), (s, b)):
+                    despl = distancia_valla(d, lado) - (0.34 if h > 3.22 else 0)
+                    vs.append(pista.punto(d, lado * despl, h))
+                    uvs.append((d / 0.72, h / 0.72))
+                caras.append((q, q + 1, q + 2, q + 3))
+        m = bpy.data.meshes.new("Paños de protección")
+        m.from_pydata(vs, [], caras)
+        m.materials.append(mat)
+        uv = m.uv_layers.new(name="Paso del alambre")
+        uv.data.foreach_set("uv", np.asarray(uvs, dtype=np.float32).ravel())
+        obj = bpy.data.objects.new(f"Cerramiento {inicio:.0f}", m)
+        c.objects.link(obj)
+        obj["alambrada"] = True
+
+
+def bosque_fotografico(c, pista, pits, ocupados):
+    """Distribuye las copas según el vuelo de 2024 y deja abiertos los corredores del circuito."""
+    from mathutils import kdtree
+
+    raiz = Path(__file__).resolve().parents[2]
+    carpeta = raiz / "assets/blender/texturas"
+    registro = json.loads(
+        (raiz / "web/public/models/parque/registro.json").read_text(encoding="utf8")
+    )
+    afin = np.array(registro["afin"])
+    imagen = bpy.data.images.load(str(carpeta / "dosel.png"))
+    imagen.colorspace_settings.name = "Non-Color"
+    w, h = imagen.size
+    datos = np.empty(h * w * 4, dtype=np.float32)
+    imagen.pixels.foreach_get(datos)
+    altura = np.flipud(datos.reshape(h, w, 4)[:, :, 0]) * 25.5
+    bpy.data.images.remove(imagen)
+    mat = bpy.data.materials.get("Dosel del parque") or bpy.data.materials.new(
+        "Dosel del parque"
+    )
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 0.94
+    tex = nt.nodes.get("Fotogrametría") or nt.nodes.new("ShaderNodeTexImage")
+    tex.name = "Fotogrametría"
+    tex.image = bpy.data.images.get("follaje.png") or bpy.data.images.load(
+        str(carpeta / "follaje.png")
+    )
+    tex.image.pack()
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    umbral = nt.nodes.get("Recorte de hojas") or nt.nodes.new("ShaderNodeMath")
+    umbral.name = "Recorte de hojas"
+    umbral.operation = "GREATER_THAN"
+    umbral.inputs[1].default_value = 0.33
+    nt.links.new(tex.outputs["Alpha"], umbral.inputs[0])
+    nt.links.new(umbral.outputs[0], bsdf.inputs["Alpha"])
+    proporciones = json.loads((carpeta / "follaje.json").read_text(encoding="utf8"))
+    puntos = [
+        camino.marco(s)[0]
+        for camino in (pista, pits)
+        for s in range(0, int(camino.total), 8)
+    ]
+    kd = kdtree.KDTree(len(puntos))
+    for i, p in enumerate(puntos):
+        kd.insert((*p, 0), i)
+    kd.balance()
+    rng = np.random.default_rng(95902024)
+    zonas = defaultdict(list)
+    for xx in np.arange(-1010, 1010, 16):
+        for yy in np.arange(-1380, 1370, 16):
+            x, y = xx + rng.uniform(-6, 6), yy + rng.uniform(-6, 6)
+            px, py = afin @ (x, -y, 1)
+            u, v = (
+                round(px / registro["ancho"] * (w - 1)),
+                round(py / registro["alto"] * (h - 1)),
+            )
+            if not (0 <= u < w and 0 <= v < h):
+                continue
+            copa = altura[v, u]
+            if copa < 2.1 or rng.random() > min(0.94, copa / 11):
+                continue
+            if kd.find((x, y, 0))[2] < 24 or any(
+                (p.x - x) ** 2 + (p.y - y) ** 2 < r * r for p, r in ocupados
+            ):
+                continue
+            tam = rng.uniform(0.86, 1.20) * (copa * 0.67 + 7.5)
+            especie = int(rng.random() < 0.32)
+            n = 6 * especie + int(rng.integers(6))
+            zonas[math.floor(x / 200), math.floor(y / 200)].append(
+                (x, y, tam, n, rng.uniform(0, math.pi))
+            )
+    for (ix, iy), arboles in zonas.items():
+        vertices = []
+        uvs = []
+        caras = []
+        for x, y, tam, n, a in arboles:
+            for j in (0, 1):
+                k = (n // 6) * 6 + (n + 2 * j) % 6
+                radio = tam * proporciones[k] * 0.5
+                dx = math.cos(a + j * math.pi * 0.5) * radio
+                dy = math.sin(a + j * math.pi * 0.5) * radio
+                q = len(vertices)
+                vertices.extend(
+                    [
+                        (x - dx, y - dy, -0.13),
+                        (x + dx, y + dy, -0.13),
+                        (x + dx, y + dy, tam - 0.13),
+                        (x - dx, y - dy, tam - 0.13),
+                    ]
+                )
+                caras.append((q, q + 1, q + 2, q + 3))
+                u0 = (512 * (k % 4) + 8) / 2048
+                u1 = u0 + 496 / 2048
+                v1 = 1 - (512 * (k // 4) + 8) / 1536
+                v0 = v1 - 496 / 1536
+                uvs.extend([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+        m = bpy.data.meshes.new("Copas y troncos")
+        m.from_pydata(vertices, [], caras)
+        m.materials.append(mat)
+        uv = m.uv_layers.new(name="Atlas de follaje")
+        uv.data.foreach_set("uv", np.array(uvs, dtype=np.float32).ravel())
+        m.update()
+        o = bpy.data.objects.new(f"Arbolado {ix} {iy}", m)
+        c.objects.link(o)
+        o["vegetacion"] = True
+
+
+def fibra_coche(coleccion, material):
+    mat = material("Carbón")
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    for nombre, canal in (
+        ("fibra-twill.png", "Base Color"),
+        ("fibra-normal.png", "Normal"),
+    ):
+        img = bpy.data.images.load(str(Path(__file__).parent / "texturas" / nombre))
+        nodo = nt.nodes.new("ShaderNodeTexImage")
+        nodo.image = img
+        if canal == "Normal":
+            img.colorspace_settings.name = "Non-Color"
+            normal = nt.nodes.new("ShaderNodeNormalMap")
+            normal.inputs["Strength"].default_value = 0.23
+            nt.links.new(nodo.outputs[0], normal.inputs["Color"])
+            nt.links.new(normal.outputs[0], bsdf.inputs[canal])
+        else:
+            nt.links.new(nodo.outputs[0], bsdf.inputs[canal])
+        img.pack()
+    bsdf.inputs["Metallic"].default_value = 0.23
+    bsdf.inputs["Roughness"].default_value = 0.38
+    bsdf.inputs["Coat Weight"].default_value = 0.32
+    bsdf.inputs["Coat Roughness"].default_value = 0.26
+    for obj in coleccion.objects:
+        if obj.type != "MESH" or mat not in obj.data.materials[:]:
+            continue
+        m = obj.data
+        uv = m.uv_layers.active or m.uv_layers.new(name="Trama a escala")
+        for cara in m.polygons:
+            if m.materials[cara.material_index] != mat:
+                continue
+            eje = max(range(3), key=lambda d: abs(cara.normal[d]))
+            a, b = ((1, 2), (0, 2), (0, 1))[eje]
+            for idx in cara.loop_indices:
+                p = m.vertices[m.loops[idx].vertex_index].co
+                uv.data[idx].uv = (p[a] / 0.11, p[b] / 0.11)
+
+
+def superficies_escaneadas(material):
+    fuentes = {
+        "Asfalto": ("asphalt_track", 3.6, 0.42),
+        "Sombra": ("asphalt_pit_lane", 4.0, 0.36),
+        "Césped": ("grass_ground", 4.5, 0.68),
+        "Grava": ("gravel_floor", 2.4, 0.76),
+    }
+    escalas = {}
+    for nombre, (fuente, metros, fuerza) in fuentes.items():
+        m = material(nombre)
+        escalas[m.name] = metros
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        for nodo in list(nt.nodes):
+            if nodo != bsdf and nodo.type != "OUTPUT_MATERIAL":
+                nt.nodes.remove(nodo)
+
+        def textura(canal):
+            ruta = Path(__file__).parent / "texturas" / f"{fuente}_{canal}.jpg"
+            anterior = bpy.data.images.get(ruta.name)
+            img = bpy.data.images.load(str(ruta))
+            if anterior:
+                anterior.user_remap(img)
+                bpy.data.images.remove(anterior)
+            img.name = ruta.name
+            if canal != "Diffuse":
+                img.colorspace_settings.name = "Non-Color"
+            img.pack()
+            tex = nt.nodes.new("ShaderNodeTexImage")
+            tex.label = f"Poly Haven · {fuente} · {canal}"
+            tex.image = img
+            return tex.outputs["Color"]
+
+        nt.links.new(textura("Diffuse"), bsdf.inputs["Base Color"])
+        normal = nt.nodes.new("ShaderNodeNormalMap")
+        normal.inputs["Strength"].default_value = fuerza
+        nt.links.new(textura("nor_gl"), normal.inputs["Color"])
+        nt.links.new(normal.outputs["Normal"], bsdf.inputs["Normal"])
+        canales = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(textura("arm"), canales.inputs["Color"])
+        nt.links.new(canales.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(canales.outputs["Blue"], bsdf.inputs["Metallic"])
+
+    for obj in bpy.context.scene.objects:
+        if obj.type != "MESH" or not any(
+            m and m.name in escalas for m in obj.data.materials
+        ):
+            continue
+        malla = obj.data
+        uv = malla.uv_layers.active or malla.uv_layers.new(name="Metros")
+        # Cada cara respeta la escala física de su propio material en mallas mixtas.
+        for cara in malla.polygons:
+            metros = escalas.get(malla.materials[cara.material_index].name)
+            if metros is None:
+                continue
+            for idx in cara.loop_indices:
+                p = obj.matrix_world @ malla.vertices[malla.loops[idx].vertex_index].co
+                uv.data[idx].uv = (p.x / metros, p.y / metros)
+
+
 def superficies(material):
     # Texturas periódicas empaquetadas en el .blend y en el GLB. UV en metros.
     rng = np.random.default_rng(9590)
     n = 256
     for nombre, color, metros, grano in [
-        ("Asfalto", (62, 65, 66), 6, 0.07),
-        ("Sombra", (82, 87, 89), 8, 0.05),
-        ("Césped", (111, 137, 69), 38, 0.11),
-        ("Grava", (192, 166, 131), 4, 0.14),
         ("Vía", (59, 63, 65), 12, 0.072),
         ("Prado claro", (125, 148, 101), 64, 0.095),
         ("Prado", (117, 142, 96), 64, 0.095),
@@ -359,6 +909,99 @@ def optimizar_exportacion(c):
             c.objects.link(nuevo)
             nuevo["zona_parque"] = True
         bpy.data.objects.remove(o, do_unlink=True)
+
+
+def preparar_circuito_ligero(c):
+    """Agrupa el mobiliario por zona y hornea su iluminación difusa para GPU por software."""
+    luz = Vector((-0.43, -0.34, 0.84)).normalized()
+    zonas = {}
+    for o in list(bpy.context.scene.objects):
+        if o.type != "MESH":
+            continue
+        if (
+            o.get("solo_panorama")
+            or o.get("alambrada")
+            or o.name in ("Terreno", "Basamento del parque")
+        ):
+            bpy.data.objects.remove(o, do_unlink=True)
+            continue
+        m = o.data
+        if (
+            o.get("gesto_box")
+            or o.get("vegetacion")
+            or o.get("senal_luminosa")
+            or any(t and "publico" in t for t in m.materials)
+        ):
+            continue
+        if o.name.startswith(("Sector_", "Carril_Pits", "Escapatorias de grava")):
+            continue
+        aereo = int(
+            o.name.startswith(
+                (
+                    "Muro de boxes",
+                    "Pianos estriados",
+                    "Cajones",
+                    "Bandera a cuadros",
+                    "Biondas",
+                    "Puentes y semáforo",
+                    "Carteles de frenada",
+                    "Calle de trabajo",
+                )
+            )
+        )
+        world = o.matrix_world
+        normal = world.to_3x3().inverted_safe().transposed()
+        puntos = [world @ v.co for v in m.vertices]
+        paleta = [t.diffuse_color[:3] if t else (0.2, 0.2, 0.2) for t in m.materials]
+        tinta = m.color_attributes.active_color
+        for f in m.polygons:
+            ids = tuple(f.vertices)
+            if len(ids) < 3:
+                continue
+            x, y, _ = puntos[ids[0]]
+            clave = (math.floor(x / 125), math.floor(y / 125), aereo)
+            if clave not in zonas:
+                zonas[clave] = ([], [], [], {})
+            verts, caras, colores, indices = zonas[clave]
+            n = (normal @ f.normal).normalized()
+            sol = 0.68 + 0.38 * max(n.dot(luz), 0) + 0.10 * max(n.z, 0)
+            cara = []
+            for j, idv in enumerate(ids):
+                p = puntos[idv]
+                color = (
+                    tinta.data[
+                        idv if tinta.domain == "POINT" else f.loop_start + j
+                    ].color[:3]
+                    if tinta is not None
+                    else (paleta[f.material_index] if paleta else (0.3, 0.3, 0.3))
+                )
+                rgb = tuple(round(min(1, v * sol), 3) for v in color)
+                k = (round(p.x, 3), round(p.y, 3), round(p.z, 3), *rgb)
+                idx = indices.get(k)
+                if idx is None:
+                    idx = len(verts)
+                    indices[k] = idx
+                    verts.append(tuple(p))
+                    colores.extend((*rgb, 1))
+                cara.append(idx)
+            caras.append(cara)
+        bpy.data.objects.remove(o, do_unlink=True)
+    mat = bpy.data.materials.new("Acabado difuso del parque")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    vert = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+    vert.layer_name = "Tinte"
+    mat.node_tree.links.new(vert.outputs[0], bsdf.inputs["Base Color"])
+    for (x, y, aereo), (vertices, caras, colores, _) in zonas.items():
+        m = bpy.data.meshes.new("Mobiliario")
+        m.from_pydata(vertices, [], caras)
+        m.materials.append(mat)
+        t = m.color_attributes.new(name="Tinte", type="BYTE_COLOR", domain="POINT")
+        t.data.foreach_set("color", np.asarray(colores, dtype=np.float32))
+        m.color_attributes.active_color = t
+        o = bpy.data.objects.new(f"Mobiliario {x} {y} {aereo}", m)
+        c.objects.link(o)
+        o["detalle_aereo"] = bool(aereo)
 
 
 def maqueta(c, pista, pits, Lote, material, colores):

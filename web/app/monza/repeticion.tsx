@@ -1,26 +1,48 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import * as T from "three";
+import { aguaEnPista } from "./agua-visual";
+import { camarasPista } from "./camaras-pista";
+import { lucesLluvia } from "./luz-lluvia";
+import { publicoMonza } from "./publico-monza";
+import { calidadMonza } from "./calidad-monza";
+import { estelasMonza } from "./estelas";
+import { flotaMonza } from "./flota-monza";
+import { rotulosMonza } from "./rotulos-coche";
+import { ortofotoInicial, prepararOrtofoto } from "./ortofoto";
+import {
+  destinos,
+  explorarMonza,
+  type Destino,
+  type MandoMapa,
+} from "./explorar-monza";
 import { mapaLigero } from "./mapa-ligero";
 import {
   ambienteParque,
   cargadorMonza,
-  encuadrarMapa,
   capasParque,
-  mesaEstudio,
-  referenciasMonza,
   cochesDeMaqueta,
   lluviaDePista,
 } from "./escena-monza";
 import {
+  cargarRutas,
   cruceActual,
+  faseImpacto,
   gesto,
   colorRueda,
   leerRutas,
   situar,
   situarParrilla,
   type Cruce,
+  type Impacto,
   type Inscrito,
   type PosicionEnPista,
 } from "./trayectorias";
@@ -49,12 +71,25 @@ export default function Repeticion({
   inscritos,
   pilotoInicial,
   ambiente,
+  incidencias,
+  impactos,
   directo,
 }: {
   cruces: Cruce[];
   inscritos: Inscrito[];
   pilotoInicial?: string;
-  ambiente?: { vuelta: number; superficie: string }[];
+  incidencias?: Record<
+    string,
+    {
+      causa_retiro: string | null;
+      pista_ms: number;
+      puesto?: number | null;
+      brecha_ms?: number | null;
+      vueltas_perdidas?: number | null;
+    }
+  >;
+  impactos?: Impacto[];
+  ambiente?: { vuelta: number; superficie: string; graves?: number }[];
   directo?: {
     semilla: number | null;
     iniciando: boolean;
@@ -63,12 +98,73 @@ export default function Repeticion({
     panel: ReactNode;
     reloj: { current: number };
     limiteOrden: { current: number };
+    aviso?: { titulo: string; reloj_ms: number };
+    foco?: { piloto: string; id: number };
+    abrirEstrategia?: () => void;
   };
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const mando = useRef<MandoMapa | null>(null);
+  const [escala, setEscala] = useState(1),
+    [lugar, setLugar] = useState<Destino | "">("Todo Monza");
+  const [pantalla, setPantalla] = useState<"nativa" | "ampliada" | null>(null),
+    [sectores, setSectores] = useState(true);
+  async function alternarPantalla() {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+    if (pantalla === "ampliada") {
+      setPantalla(null);
+      return;
+    }
+    const visor = host.current?.parentElement;
+    if (!visor) return;
+    if (visor.requestFullscreen && document.fullscreenEnabled) {
+      try {
+        await visor.requestFullscreen();
+        return;
+      } catch {
+        /* Algunos navegadores sólo amplían vídeo. */
+      }
+    }
+    setPantalla("ampliada");
+  }
+  function indicar(zoom: number, sitio: Destino | "") {
+    setEscala(zoom);
+    setLugar(sitio);
+  }
+  useEffect(() => {
+    const cambio = () =>
+      setPantalla(
+        document.fullscreenElement === host.current?.parentElement
+          ? "nativa"
+          : null,
+      );
+    document.addEventListener("fullscreenchange", cambio);
+    return () => document.removeEventListener("fullscreenchange", cambio);
+  }, []);
+  useEffect(() => {
+    if (pantalla !== "ampliada") return;
+    const anterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const salir = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPantalla(null);
+    };
+    document.addEventListener("keydown", salir);
+    return () => {
+      document.body.style.overflow = anterior;
+      document.removeEventListener("keydown", salir);
+    };
+  }, [pantalla]);
+  const lista = useRef<HTMLOListElement>(null);
+  const filasPrevias = useRef(new Map<string, { x: number; y: number }>());
+  const [columna, setColumna] = useState<"brecha" | "ganancia">("brecha");
   const inset = useRef<HTMLDivElement>(null);
   const [estado, setEstado] = useState("Cargando modelos de Blender…");
-  const [ligero, setLigero] = useState(false);
+  const [ligero, setLigero] = useState(false),
+    [sinGL, setSinGL] = useState(false);
+  const [tomas, setTomas] = useState(false);
   const [piloto, setPiloto] = useState(
     pilotoInicial ?? inscritos[0]?.piloto ?? "LEC",
   );
@@ -101,8 +197,22 @@ export default function Repeticion({
   }, [cruces]);
   const vueltaLider = (t: number) =>
     Math.min(53, lideres.filter((x) => x <= t).length || 1);
-  const datos = useRef({ porPiloto, ambiente, lideres, inscritos });
-  datos.current = { porPiloto, ambiente, lideres, inscritos };
+  const datos = useRef({
+    porPiloto,
+    ambiente,
+    lideres,
+    inscritos,
+    incidencias,
+    impactos,
+  });
+  datos.current = {
+    porPiloto,
+    ambiente,
+    lideres,
+    inscritos,
+    incidencias,
+    impactos,
+  };
   const firma = inscritos.map((f) => f.piloto).join("-");
   const sesion = directo ? (directo.semilla ?? -1) : cruces;
   const publicar = directo?.publicar;
@@ -112,6 +222,16 @@ export default function Repeticion({
   useEffect(() => {
     if (pilotoInicial) setPiloto(pilotoInicial);
   }, [pilotoInicial]);
+  const foco = directo?.foco;
+  useEffect(() => {
+    if (!foco) return;
+    setPiloto(foco.piloto);
+    if (tomas && !ligero) setCamara("tv");
+    else {
+      setCamara("mapa");
+      mando.current?.enfocar("Seguir piloto");
+    }
+  }, [foco]);
   const saltar = (t: number) => {
     tiempo.current = t;
     setMs(t);
@@ -131,11 +251,13 @@ export default function Repeticion({
       publicado = 0,
       id = 0;
     function frame(ahora: number) {
+      // El primer RAF puede pertenecer al cuadro que inició o reanudó la carrera.
+      const transcurrido = Math.max(0, ahora - anterior);
       if (accion.current.marcha) {
         tiempo.current = Math.min(
           fin,
           limiteOrden?.current ?? Infinity,
-          tiempo.current + (ahora - anterior) * accion.current.vel,
+          tiempo.current + transcurrido * accion.current.vel,
         );
         if (relojDirecto) relojDirecto.current = tiempo.current;
         if (tiempo.current === fin) setMarcha(false);
@@ -146,7 +268,7 @@ export default function Repeticion({
           publicado = ahora;
         }
       }
-      anterior = ahora;
+      anterior = Math.max(anterior, ahora);
       id = requestAnimationFrame(frame);
     }
     id = requestAnimationFrame(frame);
@@ -155,9 +277,11 @@ export default function Repeticion({
   useEffect(() => {
     setEstado("Cargando modelos de Blender…");
     setLigero(false);
+    setTomas(false);
     const div = host.current!;
     let render: T.WebGLRenderer;
     try {
+      if (sinGL) throw Error("Contexto gráfico interrumpido");
       render = new T.WebGLRenderer({
         antialias: true,
         powerPreference: "high-performance",
@@ -171,19 +295,19 @@ export default function Repeticion({
         abortar.signal,
         () => {
           const d = datos.current,
-            vuelta = Math.max(
-              0,
-              d.lideres.filter((t) => t <= tiempo.current).length - 1,
-            );
+            humedad = aguaEnPista(d.ambiente, d.lideres, tiempo.current).agua;
           return {
             ...d,
             tiempo: tiempo.current,
             piloto: accion.current.piloto,
-            mojado: (d.ambiente?.[vuelta]?.superficie ?? "seca") !== "seca",
+            humedad,
           };
         },
         (eq) => (paleta[eq] ?? ["#fff"])[0],
         proyeccion.current,
+        mando,
+        indicar,
+        setPiloto,
       )
         .then((fn) => {
           if (!abortar.signal.aborted) {
@@ -200,34 +324,58 @@ export default function Repeticion({
         dibujar.current = () => {};
       };
     }
+    const cancelacion = new AbortController();
+    const perdida = (e: Event) => {
+      e.preventDefault();
+      setSinGL(true);
+    };
+    render.domElement.addEventListener("webglcontextlost", perdida);
     div.appendChild(render.domElement);
     render.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-    render.shadowMap.enabled = true;
+    render.toneMapping = T.ACESFilmicToneMapping;
+    render.toneMappingExposure = 0.97;
+    const calidad = calidadMonza(render);
+    render.shadowMap.enabled = !calidad.software;
     render.shadowMap.type = T.PCFShadowMap;
     const scene = new T.Scene(),
       estudio = new T.Color("#263d41");
-    const mesa = mesaEstudio();
-    scene.add(mesa);
+    const estelas = estelasMonza(inscritos.length);
+    const pilotosLluvia = lucesLluvia(inscritos.length);
+    scene.add(estelas.mesh, pilotosLluvia.mesh);
     const lluvia = lluviaDePista();
     scene.add(lluvia);
-    const luzAmbiente = ambienteParque(render, scene);
+    const luzAmbiente = ambienteParque(render, scene, () => {
+      salidaSucia = true;
+      redibujarMapa();
+    });
     scene.background = estudio;
     const camera = new T.PerspectiveCamera(43, 1, 1, 3200);
     const aerea = new T.OrthographicCamera(-1, 1, 1, -1, 1000, 7000);
     const fondoMapa = new T.WebGLRenderTarget(1, 1, { samples: 2 });
     const fondoSalida = new T.WebGLRenderTarget(1, 1, { samples: 2 }),
-      camSalida = new T.OrthographicCamera(-95, 95, 45, -45, 0.2, 1400);
+      camSalida = new T.PerspectiveCamera(32, 2, 0.3, 900);
     const miniaturas = cochesDeMaqueta(
       inscritos.map((f) => (paleta[f.equipo] ?? ["#fff"])[0]),
     );
     scene.add(...miniaturas);
-    let contorno: T.Vector3[] = [];
+    let explorador: ReturnType<typeof explorarMonza> | undefined,
+      solicitar = 0;
+    let salidaSucia = true;
+    let ortofoto: ReturnType<typeof prepararOrtofoto> | undefined;
+    function redibujarMapa() {
+      mapaSucio = true;
+      if (!cerrado && !solicitar)
+        solicitar = requestAnimationFrame(() => {
+          solicitar = 0;
+          pintar();
+        });
+    }
     let mapaSucio = true,
-      ultimoClima = "";
-    const hemisferio = new T.HemisphereLight(0xe8f4ff, 0x6b7754, 1.55);
+      ultimoAgua = -1;
+    const hemisferio = new T.HemisphereLight(0xdfeeff, 0x737c65, 1.0);
     hemisferio.layers.enableAll();
     scene.add(hemisferio);
-    const sol = new T.DirectionalLight(0xffe3ad, 2.8);
+    const sol = new T.DirectionalLight(0xffedcb, 2.45);
     sol.layers.enableAll();
     sol.position.set(-500, 1100, 400);
     scene.add(sol);
@@ -244,8 +392,7 @@ export default function Repeticion({
     });
     sol.shadow.normalBias = 0.045;
     sol.shadow.bias = -0.00018;
-    const meshes: T.InstancedMesh[] = [],
-      ruedas = new Map<T.InstancedMesh, { eje: number; lado: number }>();
+    let flota: ReturnType<typeof flotaMonza> | undefined;
     const operarios: {
       o: T.Object3D;
       inicio: T.Vector3;
@@ -254,58 +401,182 @@ export default function Repeticion({
       equipo: string;
       rol: string;
     }[] = [];
-    const asfaltos = new Map<T.MeshStandardMaterial, T.Color>();
+    const asfaltos = new Map<
+      T.MeshStandardMaterial | T.MeshBasicMaterial,
+      T.Color
+    >();
+    const sencillos = new Map<T.Material, T.Material>();
+    function materialEnPista(m: T.MeshStandardMaterial) {
+      const existente = sencillos.get(m);
+      if (existente) return existente;
+      if (
+        !m.isMeshStandardMaterial ||
+        (!calidad.software && m.name !== "Dosel del parque")
+      )
+        return m;
+      // Los atlas de árboles ya contienen su luz exterior. El modo por software usa la misma fotografía.
+      const props = {
+        map: m.map,
+        color: m.color,
+        vertexColors: m.vertexColors,
+        side: m.side,
+        alphaTest: m.alphaTest,
+        transparent: m.transparent,
+        opacity: m.opacity,
+        depthWrite: m.depthWrite,
+      };
+      const simple =
+        m.name === "Dosel del parque" ||
+        m.name === "Acabado difuso del parque" ||
+        m.map
+          ? new T.MeshBasicMaterial({ ...props, toneMapped: false })
+          : new T.MeshLambertMaterial(props);
+      simple.name = m.name;
+      sencillos.set(m, simple);
+      return simple;
+    }
     const objetos: T.Object3D[] = [];
     let cerrado = false,
       rutas: ReturnType<typeof leerRutas> | undefined;
-    const tapas: T.Sprite[] = [],
-      numeros: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[] = [];
-    const mRot = new T.Matrix4(),
-      mBase = new T.Matrix4(),
-      temp = new T.Matrix4();
-    const aros = new Set<T.InstancedMesh>();
-    const compuestos: Record<string, string> = {
-      MEDIUM: "#ffd343",
-      HARD: "#ecece5",
-      SOFT: "#e74348",
-      INTERMEDIATE: "#47c273",
-    };
-    const tintas = Object.fromEntries(
-      Object.entries(compuestos).map(([k, v]) => [k, new T.Color(v)]),
-    );
+    const tapas: T.Sprite[] = [];
+    const numeros = rotulosMonza(inscritos);
+    scene.add(numeros.mesh);
+    const mBase = new T.Matrix4();
+    const dinamica = inscritos.map(() => ({
+      d: 0,
+      v: 0,
+      cabeceo: 0,
+      balanceo: 0,
+    }));
+    let ultimoInstante = -Infinity;
     const ultimoSectorBox = new Map<string, number>();
+    const senales: { o: T.Object3D; tipo: string }[] = [];
+    let faseSenales = "";
+    let posPiloto: T.Vector3 | undefined;
+    const puntosPilotos = new Map<string, T.Vector3>();
+    const arribaPantalla = new T.Vector3();
+    const rumboSuave = new T.Vector3();
+    let retransmitir: ReturnType<typeof camarasPista> | undefined;
+    let camaraAnterior = "",
+      pilotoAnterior = "";
+
     const ejeZ = new T.Vector3(0, 0, 1),
       escalaMiniatura = new T.Vector3(),
       matMini = new T.Matrix4();
-    let referencias: T.Group | undefined;
+    let pistaLista = false,
+      asistentes: ReturnType<typeof publicoMonza> | undefined;
     function liberar(root: T.Object3D) {
+      const recursos = new Set<T.Material | T.BufferGeometry | T.Texture>();
       root.traverse((o) => {
-        if (o instanceof T.Mesh) {
-          o.geometry.dispose();
-          for (const m of [o.material].flat()) m.dispose();
+        if (!(o instanceof T.Mesh)) return;
+        recursos.add(o.geometry);
+        for (const mat of [o.material].flat()) {
+          recursos.add(mat);
+          for (const x of Object.values(mat))
+            if (x instanceof T.Texture) recursos.add(x);
         }
       });
+      for (const r of recursos) r.dispose();
     }
     function pintar() {
       if (cerrado || !rutas) return;
-      const { porPiloto, ambiente, lideres, inscritos } = datos.current;
+      const { porPiloto, ambiente, lideres, inscritos, incidencias, impactos } =
+        datos.current;
       const { piloto, camara } = accion.current,
         alto = Math.max(1, div.clientHeight),
         ancho = Math.max(1, div.clientWidth);
-      let seguido: ReturnType<typeof situar> = null;
-      const poses = situarParrilla(rutas, inscritos, porPiloto, tiempo.current);
+      const poses = situarParrilla(
+        rutas,
+        inscritos,
+        porPiloto,
+        tiempo.current,
+        impactos,
+      );
+      puntosPilotos.clear();
+      const idxSeguido = inscritos.findIndex((f) => f.piloto === piloto);
+      const fSeguido = inscritos[idxSeguido],
+        pasosSeguido = porPiloto.get(piloto) ?? [];
+      const seguido =
+        poses[idxSeguido] ??
+        (fSeguido && pasosSeguido.length
+          ? situar(
+              rutas,
+              pasosSeguido,
+              pasosSeguido.at(-1)!.reloj_ms,
+              fSeguido.cajon,
+              fSeguido.equipo,
+            )
+          : null);
+      posPiloto = seguido?.p;
+      if (camara === "mapa" && explorador?.actualizarSeguimiento())
+        mapaSucio = true;
+      const mapa = camara === "mapa" || !seguido,
+        detalleAereo = mapa && !!flota && aerea.zoom >= 8;
+      if (calidad.paso(mapa, accion.current.marcha)) {
+        mapaSucio = true;
+        salidaSucia = true;
+      }
+      const recuadro =
+        pistaLista &&
+        mapa &&
+        aerea.zoom < 1.12 &&
+        tiempo.current < 4000 &&
+        ancho >= 620;
+      const centroVista = detalleAereo
+        ? explorador!.controles.target
+        : seguido?.p;
+      const radio = detalleAereo
+        ? Math.hypot(aerea.right, aerea.top) / aerea.zoom + 12
+        : calidad.software
+          ? 32
+          : 125;
+      const delta = (tiempo.current - ultimoInstante) / 1000;
+      ultimoInstante = tiempo.current;
+      const infoPista =
+        ambiente?.[
+          Math.min(
+            52,
+            Math.max(0, lideres.filter((x) => x <= tiempo.current).length - 1),
+          )
+        ];
+      const clima = infoPista?.superficie ?? "seca";
+      const fase =
+        tiempo.current === 0
+          ? "parrilla"
+          : infoPista?.graves
+            ? "amarilla"
+            : "verde";
+      if (fase !== faseSenales) {
+        for (const { o, tipo } of senales)
+          o.visible =
+            tipo === "salida" ? fase === "parrilla" : fase === "amarilla";
+        faseSenales = fase;
+        salidaSucia = true;
+        mapaSucio = true;
+      }
+      const mojado = clima !== "seca";
+      const { agua, lluvia: intensidad } = aguaEnPista(
+        ambiente,
+        lideres,
+        tiempo.current,
+      );
+      estelas.comenzar();
+      flota?.comenzar();
       ultimoSectorBox.clear();
       for (let i = 0; i < inscritos.length; i++) {
         const f = inscritos[i],
           pasos = porPiloto.get(f.piloto) ?? [];
         const pose = poses[i];
-        if (pose) proyeccion.current.set(f.piloto, pose);
-        if (f.piloto === piloto)
-          seguido =
-            pose ??
-            (pasos.length
-              ? situar(rutas, pasos, pasos.at(-1)!.reloj_ms, f.cajon, f.equipo)
-              : null);
+        if (pose) {
+          proyeccion.current.set(f.piloto, pose);
+          puntosPilotos.set(f.piloto, pose.p);
+        }
+        const cerca =
+          pose &&
+          (recuadro ||
+            ((!mapa || detalleAereo) &&
+              centroVista &&
+              pose.p.distanceToSquared(centroVista) < radio * radio));
         if (!pose) {
           mBase.makeScale(0, 0, 0);
         } else {
@@ -316,53 +587,99 @@ export default function Repeticion({
           if (pose.servicioFase >= 0)
             ultimoSectorBox.set(f.equipo, pose.servicioFase);
         }
-        matMini
-          .copy(mBase)
-          .scale(
-            escalaMiniatura.setScalar(
-              1.8 + 4.9 * Math.min(1, tiempo.current / 14000),
-            ),
-          );
-        matMini.elements[13] += 2;
+        const vistaGeneral = mapa && !detalleAereo;
+        const escala = vistaGeneral
+          ? Math.max(
+              1,
+              (2.5 + 4.7 * Math.min(1, tiempo.current / 10000)) /
+                aerea.zoom ** 0.86,
+            )
+          : cerca
+            ? 0
+            : 1;
+        matMini.copy(mBase).scale(escalaMiniatura.setScalar(escala));
+        if (vistaGeneral) matMini.elements[13] += 2;
         for (const mini of miniaturas) mini.setMatrixAt(i, matMini);
-        for (const m of meshes) {
-          const rueda = ruedas.get(m);
-          if (rueda && pose) {
-            const ang = -pose.distancia / 0.365;
-            const { eje, lado } = rueda,
-              x = lado * 0.8;
-            mRot
-              .makeTranslation(
-                x + lado * 0.52 * gesto(pose.servicioFase).rueda,
-                0.365,
-                eje,
-              )
-              .multiply(temp.makeRotationY(eje < 0 ? pose.giro : 0))
-              .multiply(temp.makeRotationX(ang))
-              .multiply(temp.makeTranslation(-x, -0.365, -eje));
-            m.setMatrixAt(i, temp.multiplyMatrices(mBase, mRot));
-          } else m.setMatrixAt(i, mBase);
-          if (pose && aros.has(m))
-            m.setColorAt(
-              i,
-              tintas[colorRueda(pasos, pose, tiempo.current)] ?? tintas.HARD,
+        let baseRotulos: T.Matrix4 | null = null;
+        if (pose) {
+          const susp = dinamica[i];
+          if (delta > 0 && delta < 0.45) {
+            const velocidad = Math.max(0, (pose.distancia - susp.d) / delta),
+              alpha = 1 - Math.exp(-delta / 0.13);
+            const picado = T.MathUtils.clamp(
+              ((velocidad - susp.v) / delta) * 0.00055,
+              -0.02,
+              0.02,
             );
+            const apoyo = T.MathUtils.clamp(
+              ((Math.tan(pose.giro) * velocidad ** 2) / 3.16) * 0.00045,
+              -0.022,
+              0.022,
+            );
+            susp.cabeceo += (picado - susp.cabeceo) * alpha;
+            susp.balanceo += (apoyo - susp.balanceo) * alpha;
+            susp.v = velocidad;
+          } else if (delta !== 0) {
+            susp.v = 0;
+            susp.cabeceo = 0;
+            susp.balanceo = 0;
+          }
+          susp.d = pose.distancia;
+          const incidente = incidencias?.[f.piloto];
+          const retiro =
+            incidente?.causa_retiro && tiempo.current >= incidente.pista_ms;
+          const golpe = faseImpacto(impactos, f.piloto, tiempo.current);
+          if (cerca && !mapa && agua > 0.08 && !retiro)
+            pilotosLluvia.coche(mBase, f.dorsal);
+          const polvo =
+            golpe >= 0 && !pose.enCarril ? Math.sin(Math.PI * golpe) ** 0.7 : 0;
+          if (
+            cerca &&
+            !mapa &&
+            (retiro || polvo || (agua > 0.012 && susp.v > 5))
+          ) {
+            const efecto = retiro
+              ? Math.min(1, (tiempo.current - incidente!.pista_ms) / 550)
+              : 0;
+            estelas.coche(
+              mBase,
+              susp.v,
+              incidente?.causa_retiro === "averia_mecanica" ? efecto : 0,
+              Math.max(
+                polvo,
+                incidente?.causa_retiro === "accidente" ? efecto : 0,
+              ),
+            );
+          }
+          if (cerca)
+            baseRotulos =
+              flota?.colocar(
+                i,
+                mBase,
+                pose,
+                colorRueda(pasos, pose, tiempo.current),
+                susp.cabeceo,
+                susp.balanceo,
+              ) ?? null;
         }
         const marca = tapas[i];
         if (marca) {
           marca.visible = !!pose && camara === "mapa" && f.piloto === piloto;
           if (pose) {
             marca.position.copy(pose.p);
-            marca.position.y += 80;
-            marca.scale.set(72, 34, 1);
+            const metrosPixel =
+              (aerea.top - aerea.bottom) / (alto * aerea.zoom);
+            marca.position.y += 2;
+            marca.position.addScaledVector(
+              arribaPantalla.setFromMatrixColumn(aerea.matrixWorld, 1),
+              14 * metrosPixel,
+            );
+            marca.scale.set(34 * metrosPixel, 16 * metrosPixel, 1);
           }
         }
-        if (numeros[i]) {
-          numeros[i].visible = !!pose;
-          numeros[i].matrix.copy(mBase);
-          numeros[i].matrixWorldNeedsUpdate = true;
-        }
+        numeros.colocar(i, baseRotulos);
       }
+      numeros.actualizar();
       miniaturas.forEach((m) => (m.instanceMatrix.needsUpdate = true));
       for (const { o, inicio, rot, lado, equipo, rol } of operarios) {
         const h = gesto(ultimoSectorBox.get(equipo) ?? -1);
@@ -371,163 +688,155 @@ export default function Repeticion({
         if (rol === "pistola") o.rotateOnAxis(ejeZ, lado * 0.42 * h.gato);
         else if (rol === "gato") o.translateZ(lado * 0.24 * h.gato);
       }
-      for (const m of meshes) {
-        m.instanceMatrix.needsUpdate = true;
-        if (aros.has(m) && m.instanceColor) m.instanceColor.needsUpdate = true;
-      }
+      estelas.publicar(tiempo.current, agua);
+      pilotosLluvia.publicar(tiempo.current, agua);
+      flota?.terminar();
       camera.aspect = ancho / alto;
-      const mapa = camara === "mapa" || !seguido;
-      const clima =
-        ambiente?.[
-          Math.min(
-            52,
-            Math.max(0, lideres.filter((x) => x <= tiempo.current).length - 1),
-          )
-        ]?.superficie ?? "seca";
-      const mojado = clima !== "seca";
-      if (clima !== ultimoClima) {
-        ultimoClima = clima;
+      if (explorador) explorador.controles.enabled = mapa;
+      if (
+        Math.abs(agua - ultimoAgua) > 0.018 ||
+        (agua !== ultimoAgua && (agua === 0 || agua === 1 || agua === 0.48))
+      ) {
+        ultimoAgua = agua;
+        salidaSucia = true;
+        ortofoto?.lluvia(agua);
         mapaSucio = true;
         for (const [m, c] of asfaltos) {
-          m.color.copy(c).multiplyScalar(mojado ? 0.64 : 1);
-          m.roughness = mojado ? 0.31 : 0.86;
+          m.color.copy(c).multiplyScalar(1 - 0.36 * agua);
+          if (m instanceof T.MeshStandardMaterial)
+            m.roughness = 0.86 - 0.55 * agua;
         }
-        sol.intensity = mojado ? 1.15 : 2.8;
+        sol.intensity = 2.45 - 1.63 * agua;
       }
       if (camara === "mapa" || !seguido) {
         scene.fog = null;
+        scene.backgroundIntensity = 1;
         sol.castShadow = false;
         if (mapaSucio) {
-          encuadrarMapa(aerea, ancho, alto, contorno);
           scene.background = estudio;
-          aerea.layers.set(2);
-          sol.castShadow = true;
-          sol.target.position.set(0, 0, 0);
-          sol.position.set(-1050, 1900, 1150);
-          Object.assign(sol.shadow.camera, {
-            left: -1420,
-            right: 1420,
-            top: 1420,
-            bottom: -1420,
-            near: 100,
-            far: 5000,
-          });
-          sol.shadow.camera.updateProjectionMatrix();
-          sol.shadow.normalBias = 0.45;
+          aerea.layers.set(4);
+          ortofoto?.actualizar(aerea);
+          if (aerea.zoom >= 7) aerea.layers.enable(5);
+          if (aerea.zoom >= 15) aerea.layers.enable(8);
           render.setRenderTarget(fondoMapa);
           render.render(scene, aerea);
           render.setRenderTarget(null);
-          sol.castShadow = false;
-          Object.assign(sol.shadow.camera, {
-            left: -45,
-            right: 45,
-            top: 45,
-            bottom: -45,
-            near: 1,
-            far: 230,
-          });
-          sol.shadow.camera.updateProjectionMatrix();
-          sol.shadow.normalBias = 0.045;
-          const ventana = inset.current;
-          if (ventana) {
-            const w = ventana.clientWidth,
-              h = ventana.clientHeight;
-            fondoSalida.setSize(
-              Math.max(1, w * render.getPixelRatio()),
-              Math.max(1, h * render.getPixelRatio()),
-            );
-            const origen = rutas.sectores[0].posicion(0),
-              dir = origen.direccion,
-              centro = origen.p.clone().addScaledVector(dir, -62);
-            camSalida.left = -86;
-            camSalida.right = 86;
-            camSalida.top = (86 * h) / Math.max(1, w);
-            camSalida.bottom = -camSalida.top;
-            camSalida.position.copy(centro);
-            camSalida.position.x -= dir.z * 48;
-            camSalida.position.z += dir.x * 48;
-            camSalida.position.y += 160;
-            camSalida.lookAt(centro);
-            camSalida.updateProjectionMatrix();
-            camSalida.layers.set(0);
-            scene.background = luzAmbiente.panorama;
-            render.setRenderTarget(fondoSalida);
-            render.render(scene, camSalida);
-            render.setRenderTarget(null);
-          }
           mapaSucio = false;
         }
+        const ventana = inset.current;
+        if (
+          pistaLista &&
+          salidaSucia &&
+          ventana &&
+          tiempo.current < 4000 &&
+          aerea.zoom < 1.12
+        ) {
+          const w = ventana.clientWidth,
+            h = ventana.clientHeight;
+          fondoSalida.setSize(
+            Math.max(1, w * render.getPixelRatio()),
+            Math.max(1, h * render.getPixelRatio()),
+          );
+          const origen = rutas.sectores[0].posicion(0),
+            dir = origen.direccion,
+            centro = origen.p.clone().addScaledVector(dir, -32);
+          camSalida.aspect = w / Math.max(h, 1);
+          camSalida.position.copy(origen.p).addScaledVector(dir, 22);
+          camSalida.position.x += dir.z * 9;
+          camSalida.position.z -= dir.x * 9;
+          camSalida.position.y += 7.4;
+          camSalida.lookAt(centro.x, centro.y + 0.6, centro.z);
+          camSalida.updateProjectionMatrix();
+          camSalida.layers.set(0);
+          scene.background = luzAmbiente.panorama;
+          render.setRenderTarget(fondoSalida);
+          render.render(scene, camSalida);
+          render.setRenderTarget(null);
+          salidaSucia = false;
+        }
         aerea.layers.set(3);
+        aerea.layers.enable(6);
+        if (detalleAereo) aerea.layers.enable(1);
         scene.background = fondoMapa.texture;
       } else {
         camera.layers.set(0);
         camera.layers.enable(1);
-        scene.background = mojado ? gris : luzAmbiente.panorama;
-        const dir = seguido.direccion,
-          p = seguido.p;
+        camera.layers.enable(3);
+        camera.layers.enable(7);
+        camera.far = calidad.software ? 465 : 2250;
+        scene.background = luzAmbiente.cielo(agua, mojado);
+        scene.backgroundIntensity = mojado ? 0.71 : 0.93;
+        const p = seguido.p;
+        ortofoto?.actualizarPista(p);
+        if (
+          camara === "seguir" &&
+          piloto === pilotoAnterior &&
+          camaraAnterior === "seguir" &&
+          delta >= 0 &&
+          delta < 0.35
+        ) {
+          rumboSuave
+            .lerp(seguido.direccion, 1 - Math.exp(-delta / 0.115))
+            .normalize();
+        } else rumboSuave.copy(seguido.direccion);
+        const dir = camara === "seguir" ? rumboSuave : seguido.direccion;
+
         camera.position.set(
           p.x - dir.x * 14 - dir.z * 3.8,
           p.y + 5.9,
           p.z - dir.z * 14 + dir.x * 3.8,
         );
         camera.lookAt(p.x + dir.x * 9, p.y + 0.65, p.z + dir.z * 9);
-        if (camara === "cabina") {
+        if (camara === "lateral") {
+          camera.position.set(
+            p.x + dir.x * 3.8 - dir.z * 5.8,
+            p.y + 1.94,
+            p.z + dir.z * 3.8 + dir.x * 5.8,
+          );
+          camera.lookAt(p.x, p.y + 0.52, p.z);
+        } else if (camara === "cabina") {
           camera.position.set(
             p.x - dir.x * 0.65,
             p.y + 1.34,
             p.z - dir.z * 0.65,
           );
           camera.lookAt(p.x + dir.x * 24, p.y + 0.85, p.z + dir.z * 24);
-        } else if (camara === "tv") {
-          const via = rutas.sectores[seguido.cruce.sector - 1];
-          const box =
-            rutas.boxes[inscritos.find((x) => x.piloto === piloto)!.equipo] ??
-            rutas.box;
-          const enPits =
-            seguido.cruce.contexto.includes("pits") &&
-            p.distanceTo(rutas.pits.posicion(box).p) < 90;
-          const estacion = enPits
-            ? rutas.pits.posicion(box)
-            : via.posicion(
-                Math.min(
-                  via.longitud - 8,
-                  Math.floor(via.cercano(p) / 120) * 120 + 88,
-                ),
-              );
-          const lado = enPits ? -1 : 1;
-          camera.position
-            .copy(estacion.p)
-            .addScaledVector(estacion.direccion, enPits ? 5 : 0);
-          camera.position.x -= estacion.direccion.z * (enPits ? 6 : 15) * lado;
-          camera.position.z += estacion.direccion.x * (enPits ? 6 : 15) * lado;
-          camera.position.y += enPits ? 2.2 : 5;
-          camera.lookAt(p.x, p.y + 0.65, p.z);
-          camera.fov = Math.min(
-            47,
-            Math.max(
-              10,
-              80 / Math.sqrt(Math.max(3, camera.position.distanceTo(p))),
-            ),
+        } else if (camara === "tv" && fSeguido) {
+          retransmitir?.(
+            camera,
+            seguido.cruce.sector - 1,
+            p,
+            seguido.direccion,
+            fSeguido.equipo,
+            seguido.cruce.contexto.includes("pits"),
+            camaraAnterior === "tv" && pilotoAnterior === piloto ? delta : -1,
           );
         }
-        if (camara !== "tv") camera.fov = camara === "cabina" ? 67 : 39;
+        if (camara !== "tv")
+          camera.fov =
+            camara === "cabina" ? 67 : camara === "lateral" ? 37 : 39;
         camera.near = camara === "cabina" ? 0.12 : 0.65;
-        sol.castShadow = true;
+        sol.castShadow = !calidad.software;
         sol.target.position.copy(p);
         sol.position.set(p.x - 48, p.y + 90, p.z + 38);
-        scene.fog = mojado ? bruma : niebla;
+        ambienteVisual.color.copy(niebla.color).lerp(bruma.color, agua);
+        ambienteVisual.near = T.MathUtils.lerp(niebla.near, bruma.near, agua);
+        ambienteVisual.far = T.MathUtils.lerp(niebla.far, bruma.far, agua);
+        scene.fog = ambienteVisual;
+        asistentes?.actualizar(camera.position);
       }
+      camaraAnterior = camara;
+      pilotoAnterior = piloto;
       camera.updateProjectionMatrix();
-      lluvia.visible = !mapa && mojado;
+      lluvia.visible = !mapa && intensidad > 0.005;
       if (lluvia.visible) {
         lluvia.position.copy(camera.position);
         lluvia.material.uniforms.segundos.value = tiempo.current / 1000;
-        lluvia.material.uniforms.opacidad.value =
-          clima === "mojada" ? 0.36 : 0.16;
+        lluvia.material.uniforms.opacidad.value = 0.36 * intensidad;
       }
       render.render(scene, mapa ? aerea : camera);
       const ventana = inset.current;
-      if (mapa && tiempo.current < 4000 && ventana && ancho >= 620) {
+      if (recuadro && ventana) {
         const w = ventana.clientWidth,
           h = ventana.clientHeight,
           x = ventana.offsetLeft,
@@ -542,9 +851,17 @@ export default function Repeticion({
         render.setViewport(0, 0, ancho, alto);
       }
     }
-    const niebla = new T.Fog("#d5dfd6", 440, 1550),
-      gris = new T.Color("#a2afb1"),
-      bruma = new T.Fog("#a2afb1", 170, 750);
+    const niebla = new T.Fog(
+        "#d5dfd6",
+        calidad.software ? 185 : 440,
+        calidad.software ? 475 : 1550,
+      ),
+      bruma = new T.Fog(
+        "#a2afb1",
+        calidad.software ? 100 : 170,
+        calidad.software ? 450 : 750,
+      ),
+      ambienteVisual = niebla.clone();
     function resize() {
       render.setSize(div.clientWidth, div.clientHeight);
       fondoMapa.setSize(
@@ -552,96 +869,37 @@ export default function Repeticion({
         Math.max(1, Math.round(div.clientHeight * render.getPixelRatio())),
       );
       mapaSucio = true;
+      salidaSucia = true;
+      explorador?.resize();
       pintar();
     }
     const ro = new ResizeObserver(resize);
     ro.observe(div);
     resize();
     const loader = cargadorMonza();
-    Promise.all(
-      ["monza_2024", "monoplaza"].map((n) =>
-        loader.loadAsync("/models/" + n + ".glb"),
-      ),
-    )
-      .then(([pista, coche]) => {
-        if (cerrado) {
-          liberar(pista.scene);
-          liberar(coche.scene);
-          return;
-        }
-        objetos.push(pista.scene, coche.scene);
-        scene.add(pista.scene);
-        capasParque(pista.scene);
-        rutas = leerRutas(pista.scene);
-        contorno = rutas.sectores.flatMap((s) => s.puntos);
-        referencias = referenciasMonza(rutas);
-        scene.add(referencias);
-        pista.scene.traverse((o) => {
-          if (o.userData.gesto_box && o.userData.gesto_box !== "rodillas") {
-            operarios.push({
-              o,
-              inicio: o.position.clone(),
-              rot: o.quaternion.clone(),
-              lado: o.userData.lado_box,
-              equipo: o.userData.equipo_box,
-              rol: o.userData.gesto_box,
-            });
-          }
-          if (o instanceof T.Mesh) {
-            o.receiveShadow = true;
-            o.geometry.computeBoundingBox();
-            const caja = o.geometry.boundingBox!;
-            o.castShadow = caja.max.y - caja.min.y > 0.3;
-            for (const m of [o.material].flat())
-              if (
-                m instanceof T.MeshStandardMaterial &&
-                /Asfalto|Vía/.test(m.name)
-              )
-                asfaltos.set(m, m.color.clone());
-          }
-        });
-        coche.scene.updateMatrixWorld(true);
-        coche.scene.traverse((n) => {
-          if (!(n instanceof T.Mesh)) return;
-          const mat = (n.material as T.MeshStandardMaterial).clone();
-          const pintado = mat.name.includes("Carrocería"),
-            acento = mat.name.includes("Acento"),
-            casco = mat.name.includes("Casco");
-          const aro = mat.name.endsWith("Goma");
-          if (pintado || acento || casco || aro) mat.color.set(0xffffff);
-          const geom = n.geometry.clone().applyMatrix4(n.matrixWorld);
-          const inst = new T.InstancedMesh(geom, mat, inscritos.length);
-          inst.frustumCulled = false;
-          inst.castShadow = true;
-          inst.receiveShadow = true;
-          inst.layers.set(1);
-          if (aro) aros.add(inst);
-          const nombre = (n.parent?.name ?? "") + " " + n.name;
-          if (nombre.includes("Delantera") || nombre.includes("Trasera"))
-            ruedas.set(inst, {
-              eje: nombre.includes("Delantera") ? -1.53 : 1.63,
-              lado: nombre.includes("izquierda") ? -1 : 1,
-            });
-          inscritos.forEach((f, i) => {
-            const colores = paleta[f.equipo] ?? ["#4785a8", "#d9e0cd"];
-            inst.setColorAt(
-              i,
-              new T.Color(
-                pintado
-                  ? colores[0]
-                  : acento
-                    ? colores[1]
-                    : casco
-                      ? f.dorsal % 2
-                        ? "#ecc64d"
-                        : "#82cad2"
-                      : "#ffffff",
-              ),
-            );
-          });
-          scene.add(inst);
-          meshes.push(inst);
-        });
+    const inicial = ortofotoInicial();
+    scene.add(inicial.mesh);
+    const fondo = loader.loadAsync("/models/parque_monza.glb");
+    const cocheBase = loader.loadAsync("/models/monoplaza.glb");
+    // El circuito, los mandos y los veinte monoplazas funcionan antes de descargar los GLB.
+    Promise.all([
+      cargarRutas(cancelacion.signal),
+      inicial.lista.catch(() => fondo),
+    ])
+      .then(([guias]) => {
+        if (cerrado) return;
+        rutas = guias;
+        retransmitir = camarasPista(rutas);
+        explorador = explorarMonza(
+          aerea,
+          div,
+          rutas,
+          redibujarMapa,
+          indicar,
+          () => posPiloto,
+          { puntos: puntosPilotos, elegir: setPiloto },
+        );
+        mando.current = explorador;
         inscritos.forEach((f) => {
           const cv = document.createElement("canvas");
           cv.width = 128;
@@ -664,61 +922,141 @@ export default function Repeticion({
           sp.layers.set(3);
           scene.add(sp);
           tapas.push(sp);
-          const dorsal = document.createElement("canvas");
-          dorsal.width = 128;
-          dorsal.height = 96;
-          const tinta = dorsal.getContext("2d")!;
-          tinta.fillStyle = "#fff8e6";
-          tinta.strokeStyle = "#20242b";
-          tinta.lineWidth = 6;
-          tinta.font = "bold italic 78px sans-serif";
-          tinta.textAlign = "center";
-          tinta.strokeText(String(f.dorsal), 64, 76);
-          tinta.fillText(String(f.dorsal), 64, 76);
-          const tex = new T.CanvasTexture(dorsal);
-          tex.colorSpace = T.SRGBColorSpace;
-          const placa = new T.Mesh(
-            new T.PlaneGeometry(0.49, 0.38)
-              .rotateX(-Math.PI / 2 - 0.16)
-              .translate(0, 0.681, -1.05),
-            new T.MeshBasicMaterial({
-              map: tex,
-              transparent: true,
-              depthWrite: false,
-              polygonOffset: true,
-              polygonOffsetFactor: -2,
-            }),
-          );
-          placa.matrixAutoUpdate = false;
-          placa.layers.set(1);
-          scene.add(placa);
-          numeros.push(placa);
         });
         dibujar.current = pintar;
         setEstado("");
         pintar();
       })
       .catch(() => {
-        if (!cerrado)
-          setEstado("No se pudieron leer los modelos 3D del circuito.");
+        if (!cerrado) setSinGL(true);
+      });
+    Promise.all([cocheBase, fondo])
+      .then(([coche, parque]) => {
+        if (cerrado) {
+          liberar(coche.scene);
+          liberar(parque.scene);
+          return;
+        }
+        objetos.push(coche.scene, parque.scene);
+        ortofoto = prepararOrtofoto(
+          parque.scene,
+          render,
+          redibujarMapa,
+          !calidad.software,
+        );
+        inicial.dispose();
+        scene.add(parque.scene);
+        flota = flotaMonza(coche.scene, inscritos, paleta, calidad.software);
+        scene.add(flota.grupo);
+        redibujarMapa();
+        loader.load(
+          calidad.software
+            ? "/models/monza_ligera.glb"
+            : "/models/monza_2024.glb",
+          (pista) => {
+            if (cerrado) {
+              liberar(pista.scene);
+              return;
+            }
+            objetos.push(pista.scene);
+            scene.add(pista.scene);
+            capasParque(pista.scene);
+            pista.scene.traverse((o) => {
+              if (o.userData.senal_luminosa)
+                senales.push({ o, tipo: o.userData.senal_luminosa });
+              if (o.userData.gesto_box && o.userData.gesto_box !== "rodillas") {
+                operarios.push({
+                  o,
+                  inicio: o.position.clone(),
+                  rot: o.quaternion.clone(),
+                  lado: o.userData.lado_box,
+                  equipo: o.userData.equipo_box,
+                  rol: o.userData.gesto_box,
+                });
+              }
+              if (o instanceof T.Mesh) {
+                const nombre = (o.parent?.name ?? "") + " " + o.name;
+                if (
+                  !nombre.includes("Maqueta") &&
+                  /Sector_[123]|Carril_Pits|Arcenes|Pianos|Huellas|Escapatorias|Franjas.tricolores|Calle.de.trabajo|Puestos.de.estrategia|Box.\d/.test(
+                    nombre,
+                  )
+                )
+                  o.layers.enable(8);
+                if (o.name === "Terreno" || nombre.includes("Franjas_de_siega"))
+                  o.layers.disable(0);
+                if (o.userData.detalle_aereo) o.layers.enable(5);
+                if (
+                  /Muro_de_boxes|Pianos_estriados|Cajones|cuadros|Biondas|Puentes_y_sem.foro|Carteles_de_frenada|Calle_de_trabajo/.test(
+                    nombre,
+                  ) &&
+                  !nombre.includes("Maqueta")
+                )
+                  o.layers.enable(5);
+                for (const m of [o.material].flat())
+                  if (m instanceof T.MeshStandardMaterial)
+                    ortofoto?.superficie(m);
+                if (
+                  !(o instanceof T.InstancedMesh) &&
+                  !Array.isArray(o.material)
+                )
+                  o.material = materialEnPista(o.material);
+                o.receiveShadow = true;
+                o.geometry.computeBoundingBox();
+                const caja = o.geometry.boundingBox!;
+                o.castShadow = caja.max.y - caja.min.y > 0.3;
+                for (const m of [o.material].flat())
+                  if (
+                    (m instanceof T.MeshStandardMaterial ||
+                      m instanceof T.MeshBasicMaterial) &&
+                    /Asfalto|Vía/.test(m.name)
+                  )
+                    asfaltos.set(m, m.color.clone());
+              }
+            });
+            asistentes = publicoMonza(pista.scene, calidad.software, () => {
+              salidaSucia = true;
+              redibujarMapa();
+            });
+            faseSenales = "";
+            pistaLista = true;
+            ultimoAgua = -1;
+            setTomas(true);
+            salidaSucia = true;
+            mapaSucio = true;
+            pintar();
+          },
+          undefined,
+          () => {
+            if (!cerrado) setTomas(false);
+          },
+        );
+      })
+      .catch(() => {
+        if (!cerrado) setTomas(false);
       });
     return () => {
       cerrado = true;
+      inicial.dispose();
       dibujar.current = () => {};
+      cancelacion.abort();
+      render.domElement.removeEventListener("webglcontextlost", perdida);
       ro.disconnect();
+      cancelAnimationFrame(solicitar);
+      explorador?.dispose();
+      mando.current = null;
+      asistentes?.dispose();
+      ortofoto?.dispose();
       objetos.forEach(liberar);
-      meshes.forEach((m) => {
-        liberar(m);
-        m.dispose();
-      });
+      sencillos.forEach((_, original) => original.dispose());
+      flota?.dispose();
+      estelas.dispose();
+      pilotosLluvia.dispose();
       tapas.forEach((s) => {
         s.material.map?.dispose();
         s.material.dispose();
       });
-      numeros.forEach((m) => {
-        m.material.map?.dispose();
-        liberar(m);
-      });
+      numeros.dispose();
       sol.shadow.map?.dispose();
       luzAmbiente.dispose();
       fondoMapa.dispose();
@@ -728,24 +1066,12 @@ export default function Repeticion({
         m.material.dispose();
         m.dispose();
       }
-      mesa.geometry.dispose();
-      mesa.material.dispose();
       lluvia.geometry.dispose();
       lluvia.material.dispose();
-      referencias?.traverse((o) => {
-        if (o instanceof T.Sprite) {
-          o.material.map?.dispose();
-          o.material.dispose();
-        }
-        if (o instanceof T.Line) {
-          o.geometry.dispose();
-          o.material.dispose();
-        }
-      });
       render.dispose();
       render.domElement.remove();
     };
-  }, [firma]);
+  }, [firma, sinGL]);
   const pasos = porPiloto.get(piloto) ?? [],
     indice =
       pasos.length && pasos.at(-1)!.reloj_ms <= ms
@@ -782,6 +1108,8 @@ export default function Repeticion({
       return {
         ...f,
         progreso,
+        puestoFinal:
+          fin > 0 && ms >= fin ? incidencias?.[f.piloto]?.puesto : undefined,
         estado:
           !paso || (!activo && paso.estado === "retirado")
             ? "RET"
@@ -791,13 +1119,66 @@ export default function Repeticion({
                 ? "PIT"
                 : "",
         cruce: anterior?.reloj_ms ?? 0,
+        completados: idx,
       };
     })
     .sort(
       (a, b) =>
-        b.progreso - a.progreso || a.cruce - b.cruce || a.cajon - b.cajon,
+        (a.puestoFinal ?? 99) - (b.puestoFinal ?? 99) ||
+        b.progreso - a.progreso ||
+        a.cruce - b.cruce ||
+        a.cajon - b.cajon,
     );
+  const firmaOrden = orden.map((f) => f.piloto).join("-");
+  useLayoutEffect(() => {
+    const listaActual = lista.current;
+    if (!listaActual) return;
+    // offsetTop/Left son posiciones de maquetación y excluyen la animación que aún esté en curso.
+    const prev = filasPrevias.current,
+      siguientes = new Map<string, { x: number; y: number }>();
+    const animar =
+      ms > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const fila of listaActual.children) {
+      const el = fila as HTMLElement,
+        codigo = el.dataset.piloto!;
+      const pos = { x: el.offsetLeft, y: el.offsetTop },
+        ant = prev.get(codigo);
+      siguientes.set(codigo, pos);
+      if (ant && animar && (ant.x !== pos.x || ant.y !== pos.y)) {
+        el.getAnimations().forEach((a) => a.cancel());
+        el.animate(
+          [
+            { transform: `translate(${ant.x - pos.x}px,${ant.y - pos.y}px)` },
+            { transform: "translate(0,0)" },
+          ],
+          { duration: 240, easing: "cubic-bezier(.18,.72,.2,1)" },
+        );
+      }
+    }
+    filasPrevias.current = siguientes;
+  }, [firmaOrden]);
+  const primero = orden[0],
+    vueltasPrimero = porPiloto.get(primero?.piloto) ?? [];
+  function intervalo(f: typeof primero) {
+    if (f.piloto === primero.piloto) return "LÍDER";
+    if (f.puestoFinal != null) {
+      const resultado = incidencias?.[f.piloto];
+      if (resultado?.vueltas_perdidas)
+        return "+" + resultado.vueltas_perdidas + " v";
+      if (resultado?.brecha_ms != null)
+        return "+" + (resultado.brecha_ms / 1000).toFixed(1);
+    }
+    const dobladas = Math.floor((primero.progreso - f.progreso) / 3);
+    if (dobladas >= 1) return "+" + dobladas + " v";
+    const linea = vueltasPrimero[f.completados - 1];
+    if (!linea || !f.completados) return "—";
+    const diferencia = (f.cruce - linea.reloj_ms) / 1000;
+    // Una inversión entre dos líneas puede adelantar al coche que marcó el mejor parcial.
+    return (diferencia >= 0 ? "+" : "−") + Math.abs(diferencia).toFixed(1);
+  }
   const superficie = ambiente?.[vueltaLider(ms) - 1]?.superficie ?? "seca";
+  const neutralizada =
+    ms > 0 && ms < fin && !!ambiente?.[vueltaLider(ms) - 1]?.graves;
   return (
     <section
       className={"repeticion puesto-mando" + (directo ? " transmision" : "")}
@@ -822,29 +1203,185 @@ export default function Repeticion({
         </strong>
       </div>
       <div className="directo-grid">
-        <div className="vista-monza cine">
+        <div
+          className="vista-monza cine"
+          data-ampliada={pantalla === "ampliada" || undefined}
+          data-cargando={!!estado || undefined}
+        >
           <div
             ref={host}
-            className="lienzo"
+            className={"lienzo" + (camara === "mapa" ? " exploracion" : "")}
+            onPointerDown={(e) =>
+              e.currentTarget.focus({ preventScroll: true })
+            }
+            tabIndex={camara === "mapa" ? 0 : -1}
+            aria-describedby={camara === "mapa" ? "ayuda-aerea" : undefined}
             aria-label="Circuito y monoplazas en movimiento"
           />
           {estado && <span role="status">{estado}</span>}
+          {estado && (
+            <a
+              className="credito-mapa"
+              href="https://geoportale.agea.gov.it/legal-notes"
+            >
+              Ortofoto © AGEA 2024 · CC BY 4.0
+            </a>
+          )}
+          {directo?.aviso &&
+            ms >= directo.aviso.reloj_ms &&
+            ms - directo.aviso.reloj_ms < 11000 && (
+              <div
+                className="aviso-circuito"
+                data-pantalla={!!pantalla}
+                aria-live={pantalla ? "polite" : "off"}
+              >
+                <b>Dirección de Carrera</b> {directo.aviso.titulo}
+                {directo.abrirEstrategia && (
+                  <button
+                    onClick={async () => {
+                      if (pantalla) await alternarPantalla();
+                      requestAnimationFrame(() => directo.abrirEstrategia?.());
+                    }}
+                  >
+                    Estrategia
+                  </button>
+                )}
+              </div>
+            )}
           <div
             ref={inset}
             aria-hidden="true"
             className={
               "inset-salida" +
-              (!ligero && camara === "mapa" && ms < 4000 && !estado
+              (tomas &&
+              !ligero &&
+              camara === "mapa" &&
+              escala < 1.12 &&
+              ms < 4000 &&
+              !estado
                 ? " visible"
                 : "")
             }
           >
             <b>Recta de salida</b>
           </div>
+          {camara === "mapa" && !estado && (
+            <>
+              <div className="herramientas-mapa" aria-label="Explorar Monza">
+                <div className="zonas-mapa">
+                  <button
+                    type="button"
+                    className="interruptor-sectores"
+                    aria-pressed={sectores}
+                    onClick={() => {
+                      setSectores(!sectores);
+                      mando.current?.mostrarSectores(!sectores);
+                    }}
+                  >
+                    <i aria-hidden="true" />
+                    Sectores
+                  </button>
+                  <select
+                    aria-label="Enfocar zona del circuito"
+                    value={lugar}
+                    onChange={(e) =>
+                      mando.current?.enfocar(e.target.value as Destino)
+                    }
+                  >
+                    {!lugar && <option value="">Vista libre</option>}
+                    {destinos.map((d) => (
+                      <option key={d} value={d}>
+                        {d === "Seguir piloto" ? "Seguir a " + piloto : d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="botonera-mapa">
+                  <button
+                    type="button"
+                    aria-label="Acercar mapa"
+                    title="Acercar (+)"
+                    disabled={escala >= 80}
+                    onClick={() => mando.current?.ampliar(1.6)}
+                  >
+                    +
+                  </button>
+                  <output aria-label="Aumento del mapa">
+                    {escala.toLocaleString("es-MX")}×
+                  </output>
+                  <button
+                    type="button"
+                    aria-label="Alejar mapa"
+                    title="Alejar (−)"
+                    disabled={escala <= 1}
+                    onClick={() => mando.current?.ampliar(1 / 1.6)}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Girar mapa"
+                    title="Girar 15°"
+                    onClick={() => mando.current?.girar(1)}
+                  >
+                    ↻
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Cambiar inclinación"
+                    title="Alternar vista cenital y oblicua"
+                    className="inclinacion"
+                    onClick={() => mando.current?.inclinar()}
+                  >
+                    3D
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Ver circuito completo"
+                    title="Reencuadrar (Inicio)"
+                    onClick={() => mando.current?.enfocar("Todo Monza")}
+                  >
+                    ⌖
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={
+                      pantalla
+                        ? "Salir de pantalla completa"
+                        : "Pantalla completa"
+                    }
+                    title="Pantalla completa"
+                    onClick={alternarPantalla}
+                  >
+                    ⛶
+                  </button>
+                </div>
+              </div>
+              <details className="ayuda-mapa">
+                <summary aria-label="Cómo explorar el circuito">?</summary>
+                <p id="ayuda-aerea">
+                  Toca un coche para seleccionarlo. Arrastra para mover el mapa.
+                  Acerca con la rueda o dos dedos y gira con el botón derecho o
+                  dos dedos. También puedes usar las flechas, +, − e Inicio.
+                </p>
+              </details>
+              <a
+                className="credito-mapa"
+                href="https://geoportale.agea.gov.it/legal-notes"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Ortofoto © AGEA 2024 · CC BY 4.0
+              </a>
+            </>
+          )}
           <div className="televisor">
             <strong>{piloto}</strong> {situacion} · <time>{reloj(ms)}</time>
           </div>
           <div className="superficie-tv">
+            {neutralizada && (
+              <span className="bandera-tv">Bandera amarilla</span>
+            )}
             {superficie === "seca"
               ? "Pista seca"
               : superficie === "humeda"
@@ -877,23 +1414,64 @@ export default function Repeticion({
           )}
           <div className="titulo-torre">
             {ms === 0 ? "Parrilla" : "Posiciones"}
-            <small>20 COCHES</small>
+            {ms === 0 ? (
+              <small>20 COCHES</small>
+            ) : (
+              <button
+                className="modo-torre"
+                type="button"
+                aria-label="Cambiar dato de clasificación"
+                title={
+                  columna === "brecha"
+                    ? "Brecha al líder en la última línea común. Cambiar a puestos ganados."
+                    : "Puestos respecto a la salida. Cambiar a brecha."
+                }
+                onClick={() =>
+                  setColumna(columna === "brecha" ? "ganancia" : "brecha")
+                }
+              >
+                {columna === "brecha" ? "Al líder" : "± salida"} ⇄
+              </button>
+            )}
           </div>
-          <ol>
+          <ol ref={lista}>
             {orden.map((f, i) => (
-              <li key={f.piloto}>
+              <li key={f.piloto} data-piloto={f.piloto}>
                 <button
                   className={piloto === f.piloto ? "seleccionado" : ""}
                   onClick={() => setPiloto(f.piloto)}
                   aria-pressed={piloto === f.piloto}
                   aria-label={"Seleccionar a " + f.piloto}
                 >
-                  <span>{String(i + 1).padStart(2, "0")}</span>
+                  <span>
+                    {f.puestoFinal === null
+                      ? "NC"
+                      : String(f.puestoFinal ?? i + 1).padStart(2, "0")}
+                  </span>
                   <i
                     style={{ background: (paleta[f.equipo] ?? ["#fff"])[0] }}
                   />
                   <b>{f.piloto}</b>
-                  <small>{f.estado || "#" + f.dorsal}</small>
+                  <small
+                    data-estado={f.estado}
+                    data-cambio={
+                      ms > 0 && columna === "ganancia"
+                        ? Math.sign(f.cajon - i - 1)
+                        : undefined
+                    }
+                  >
+                    {(f.estado === "FIN" && f.puestoFinal !== undefined
+                      ? ""
+                      : f.estado) ||
+                      (ms === 0
+                        ? "#" + f.dorsal
+                        : columna === "brecha"
+                          ? intervalo(f)
+                          : f.cajon === i + 1
+                            ? "—"
+                            : (f.cajon > i + 1 ? "↑" : "↓") +
+                              Math.abs(f.cajon - i - 1))}
+                  </small>
                 </button>
               </li>
             ))}
@@ -937,9 +1515,18 @@ export default function Repeticion({
             onChange={(e) => setCamara(e.target.value)}
           >
             <option value="mapa">Circuito completo</option>
-            <option value="tv">Cámara de pista</option>
-            <option value="seguir">Persecución</option>
-            <option value="cabina">A bordo</option>
+            <option value="tv" disabled={!tomas}>
+              Cámara de pista
+            </option>
+            <option value="seguir" disabled={!tomas}>
+              Persecución
+            </option>
+            <option value="lateral" disabled={!tomas}>
+              Lateral del piloto
+            </option>
+            <option value="cabina" disabled={!tomas}>
+              A bordo
+            </option>
           </select>
         </label>
         <label>

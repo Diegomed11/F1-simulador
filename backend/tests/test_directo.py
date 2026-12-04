@@ -12,6 +12,11 @@ class DirectoTest(unittest.TestCase):
         grid = coches()
         self.assertEqual([f["cajon"] for f in grid], list(range(1, 21)))
         self.assertNotEqual(grid[3]["riesgo"], grid[4]["riesgo"])
+        lec = next(f["historico"] for f in grid if f["piloto"] == "LEC")
+        self.assertEqual(lec["puesto"], 1)
+        self.assertEqual(lec["paradas"], [15])
+        self.assertEqual([t["vueltas"] for t in lec["tandas"]], [15, 38])
+        self.assertEqual(sum(len(f["historico"]["paradas"]) for f in grid), 30)
         carrera = iniciar(Inicio(**self.base))
         self.assertEqual(carrera["ambiente"][0]["superficie"], "seca")
         lluvia = carrera["avisos"][0]

@@ -9,6 +9,7 @@ export type Cruce = {
   contexto: string;
   estado: string;
   compuesto: string;
+  edad?: number;
   carril_ms: number;
   sancion_en_parada_ms?: number;
   servicio_ms?: number;
@@ -21,6 +22,18 @@ export type Inscrito = {
   equipo: string;
 };
 export type PosicionEnPista = { progreso: number; enCarril: boolean };
+export type Impacto = { piloto: string; reloj_ms: number };
+
+export function faseImpacto(
+  impactos: Impacto[] | undefined,
+  piloto: string,
+  t: number,
+) {
+  const e = impactos?.findLast((i) => i.piloto === piloto && i.reloj_ms <= t);
+  if (!e) return -1;
+  const segundos = (t - e.reloj_ms) / 1000;
+  return segundos < 5 ? segundos / 5 : -1;
+}
 
 class Polilinea {
   readonly d = [0];
@@ -152,6 +165,21 @@ export function leerRutas(root: Object3D) {
     box: pits.cercano(marca.getWorldPosition(new Vector3())),
     boxes,
   };
+}
+export async function cargarRutas(signal: AbortSignal) {
+  type Guia = { nombre: string; pos: number[]; datos: Record<string, unknown> };
+  const respuesta = await fetch("/models/guias_monza.json", { signal });
+  if (!respuesta.ok) throw Error("No se pudieron leer las guías del circuito.");
+  const guias: Guia[] = await respuesta.json(),
+    root = new Object3D();
+  for (const g of guias) {
+    const nodo = new Object3D();
+    nodo.name = g.nombre;
+    nodo.position.fromArray(g.pos);
+    nodo.userData = g.datos;
+    root.add(nodo);
+  }
+  return leerRutas(root);
 }
 function avancePerfil(perfil: number[] | undefined, f: number) {
   if (!perfil?.length) return f;
@@ -390,6 +418,7 @@ export function situarParrilla(
   inscritos: Inscrito[],
   pasos: Map<string, Cruce[]>,
   t: number,
+  impactos?: Impacto[],
 ) {
   const poses = inscritos.map((f) => {
     const cruces = pasos.get(f.piloto) ?? [],
@@ -454,6 +483,22 @@ export function situarParrilla(
       const l = Math.max(-4.5, Math.min(4.5, lateral[i]));
       p.p.x -= p.direccion.z * l;
       p.p.z += p.direccion.x * l;
+      const u = faseImpacto(impactos, inscritos[i].piloto, t);
+      if (u >= 0 && !p.enCarril && p.distancia > 8) {
+        const lado = l === 0 ? (inscritos[i].cajon % 2 ? 1 : -1) : Math.sign(l);
+        const deriva = lado * 2.7 * suave(u / 0.23) * suave((1 - u) / 0.7);
+        p.p.x -= p.direccion.z * deriva;
+        p.p.z += p.direccion.x * deriva;
+        const giro =
+          lado *
+          (0.21 * Math.sin(Math.PI * Math.min(1, u / 0.48)) -
+            0.085 * Math.sin(Math.PI * Math.max(0, (u - 0.36) / 0.64)));
+        const x = p.direccion.x,
+          z = p.direccion.z;
+        p.direccion.x = x * Math.cos(giro) + z * Math.sin(giro);
+        p.direccion.z = z * Math.cos(giro) - x * Math.sin(giro);
+        p.giro = Math.max(-0.48, Math.min(0.48, p.giro - giro));
+      }
     }
   });
   return poses;

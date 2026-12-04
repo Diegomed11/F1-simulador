@@ -49,6 +49,7 @@ type Decision = {
   alternativa: string | null;
 };
 type Carrera = {
+  incidentes_graves?:{piloto:string;reloj_ms:number}[];
   inscritos: Inscrito[];
   cruces: Cruce[];
   resultado: Record<string, Resultado>;
@@ -371,6 +372,8 @@ export default function MuroMonza() {
             inscritos={datos.inscritos}
             pilotoInicial={aplicada.piloto}
             ambiente={datos.ambiente}
+            incidencias={datos.resultado}
+            impactos={datos.incidentes_graves}
           />
         )}
         <section id="estrategias">
