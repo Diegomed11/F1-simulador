@@ -1,17 +1,17 @@
 # PitWall · Simulador de estrategia de Fórmula 1
 
-Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed11). El usuario dirige una carrera desde el muro de boxes. Decide en qué vuelta parar y qué neumático montar. Puede ver la decisión en un circuito 3D y repetir el experimento en miles de futuros posibles para saber con qué frecuencia la decisión le conviene.
+Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed11). La meta es dirigir a un piloto o equipo en una simulación del GP de Italia 2024 y medir cómo cambian sus posibilidades de ganar o mejorar su puesto real al decidir cuándo parar y qué compuesto montar.
 
 ## Relevo vigente entre PCs
 
 | Dato | Estado al 3 de diciembre de 2026 |
 |---|---|
-| Etapa | **Hito 4 en curso. Monza 2024 se puede explorar y comparar en el muro.** |
-| Disponible | [Original de Monza](assets/blender/monza_2024.blend), [GLB](web/public/models/monza_2024.glb), [cronometraje](backend/pitwall/datos/monza_2024.csv), [modelo por sector](backend/pitwall/monza.py) y [pantalla de comparación](web/app/monza/page.tsx). |
-| Cómo comprobar este punto | Seguir «Arrancar el muro de boxes», abrir **Monza 2024** y comparar las vueltas 15 frente a 16 y 38. El resultado estimado A − B es −7.305 s. El circuito de prueba y el experimento de lluvia siguen disponibles como referencias didácticas. |
-| Pruebas del bloque | Compilación de producción de Next.js, 17 pruebas de Python y 5 de integración aprobadas. La prueba de Monza comprueba longitud y continuidad del GLB, uniones de pits, cronometraje incompleto, rechazo de paradas en orden inverso y recálculo desde el navegador. |
-| Primer paso en la otra PC | Modelar el monoplaza y animar una vuelta de Monza con los parciales observados. En una parada, continuar por el carril entre S3 de la vuelta de entrada y S1 de la siguiente. |
-| Pendiente | Reproducción con auto, pausa y control de velocidad. Para ampliar la validación predictiva, repetir el ajuste con otras carreras y condiciones. |
+| Etapa | Plan revisado. La prioridad es reconstruir la parrilla completa en seco (hito 4A del [plan por entregables](#plan-por-entregables)). |
+| Disponible | Prototipo de Markov, Poisson y Monte Carlo, muro web y [Monza 3D](web/public/models/monza_2024.glb). La [comparación actual](backend/pitwall/monza.py) usa cuatro pilotos y estima tiempos para dos planes de paradas en seco. |
+| Cómo comprobar el prototipo | Seguir «Arrancar el muro de boxes», abrir Monza 2024 y comparar 15 frente a 16 y 38. El resultado de referencia A − B es −7.305 s. |
+| Verificación del bloque | Cambio documental en README.md. Se revisaron el orden de entregas, los enlaces locales y el diff. La última verificación del software (77862ae) aprobó la compilación, 17 pruebas de Python y 5 de integración. |
+| Primer paso en la otra PC | Partir del [CSV de cuatro pilotos](backend/pitwall/datos/monza_2024.csv). Cruzar los inscritos de la sesión 9590 con la parrilla y clasificación oficiales y producir una tabla de cobertura por piloto antes de ajustar ritmos. |
+| Dependencias abiertas | La calibración de lluvia requiere sesiones húmedas o parámetros explícitos de escenario. La reconstrucción en seco puede comenzar con las fuentes de Monza. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
 
@@ -136,35 +136,24 @@ Son valores de un circuito ficticio elegidos para que se aprecie el efecto de de
 
 ## Qué se demostrará en clase
 
-En la vuelta 18 de una carrera de 30 vueltas, la pista empieza a mojarse. El piloto lleva neumáticos de seco. La clase elige entre entrar a pits al final de esa vuelta y esperar dos vueltas antes de montar intermedios. Al terminar, la pantalla muestra los segundos ganados o perdidos frente a la alternativa. Luego se vuelve a la vuelta 18 y se generan otros futuros compatibles con lo que el estratega sabía entonces.
+Elegir un piloto de Monza 2024 y comenzar desde su cajón real. En modo equipo se dirigen los dos coches, con órdenes por separado y un box compartido. Antes de cada decisión, el muro mostrará compuesto, edad del juego, estado de pista, orden y distancias a los rivales. El usuario podrá seguir, entrar al final de la vuelta o comparar alternativas desde ese instante. El caso de los medios y duros en seco servirá como punto de partida. Otra corrida permitirá decidir cuándo pasar de intermedios a secos mientras se seca la pista, con posibilidad de que vuelva la lluvia.
 
-**Pregunta experimental.** A partir del mismo estado de carrera, ¿qué estrategia reduce el tiempo esperado hasta la meta y con qué frecuencia resulta más rápida que la otra?
+**Pregunta experimental.** Para el piloto elegido, ¿con qué frecuencia una estrategia mejora su puesto respecto de la política de referencia bajo las mismas condiciones? ¿Con qué frecuencia gana o supera su puesto oficial de 2024? La primera comparación mide el efecto de la decisión dentro del modelo. La segunda sitúa el resultado frente a una carrera histórica concreta.
 
-La primera versión tendrá un circuito ficticio con tres sectores y un carril de pits, un monoplaza, un rival de referencia y dos tipos de neumáticos. La cámara podrá seguir al auto y el usuario podrá pausar o avanzar una vuelta para decidir. La conducción manual queda como ampliación si el calendario lo permite. Los parámetros iniciales serán didácticos y cada uno tendrá unidad y justificación. El proyecto se inspira en el uso de simulación de estrategia que describe [Aston Martin F1](https://www.astonmartinf1.com/api/news/feature/strategically-speaking-f1-strategy-explained-with-tom-mccullough).
+## Modelo de carrera propuesto para Monza
 
-## Modelo de carrera
-
-La unidad del reloj del modelo será la **vuelta** y los tiempos de rendimiento se expresarán en **segundos**. En cada vuelta el estratega observa el estado, decide si entrará a pits al final, se calculan los tres sectores con el juego actual y se aplica el costo de la parada si corresponde. El juego nuevo se usa desde la vuelta siguiente. Después se actualiza la condición de pista. Esa secuencia impide que una decisión use información del futuro.
-
-| Tema de la materia | Implementación propuesta | Cómo comprobarla |
-|---|---|---|
-| Cadena de Markov | La pista pasa entre seca, húmeda y mojada una vez por vuelta. La fila del estado actual en una matriz determina el siguiente estado. | Cada fila suma 1. Con la matriz identidad la pista permanece en su estado inicial. En corridas largas se pueden comparar las frecuencias observadas con las filas de la matriz. |
-| Proceso de Poisson | En un tramo de Δ vueltas, el número de incidentes externos sigue Poisson(λΔ). λ se mide en incidentes por vuelta. Los tramos disjuntos son independientes en el escenario básico. La gravedad sorteada determina si existe una neutralización. | Con λ = 0 nunca hay incidentes. En muchas carreras de V vueltas, el promedio debe acercarse a λV. |
-| Variables aleatorias | Variación del ritmo por sector, tiempo detenido en pits y gravedad de cada incidente. Para comenzar, una distribución triangular positiva para el servicio en pits y una categórica para gravedad. | Documentar unidades, límites y parámetros. Comprobar que los tiempos resulten positivos y las probabilidades sumen 1. |
-| Monte Carlo | Generar muchos futuros desde el mismo estado observado y evaluar ambas estrategias en cada uno. | Repetir con la misma semilla para reproducir el resultado. Comparar una estrategia consigo misma debe dar una diferencia de cero en todos los pares. |
-
-El tiempo de una vuelta suma los tres sectores, el efecto del compuesto y su desgaste, la penalización por pista, los efectos de incidentes y, si hay parada, el tránsito por pits más el servicio. El desgaste se reinicia al cambiar el juego. En una neutralización se ajustan el ritmo de pista y la pérdida relativa de parar según parámetros documentados.
-
-**Comparación justa.** Para cada repetición, Python generará de antemano la pista y los incidentes compartidos por ambas alternativas. Usará muestras de ritmo emparejadas por auto, vuelta y sector, y de servicio por número de parada. Así, pedir una parada extra no cambia por accidente la secuencia de lluvia del otro escenario. Las decisiones sólo reciben lo observado hasta esa vuelta. Cada repetición usa un futuro independiente.
-
-El informe mostrará la diferencia emparejada **Δ = tiempo A − tiempo B** en segundos. Un valor negativo favorece A. Se reportarán la diferencia media con un intervalo de confianza del 95 %, la proporción de pares donde gana cada alternativa y los empates. Una gráfica de los valores de Δ mostrará el riesgo que oculta la media. Se guardarán la semilla, los parámetros, la versión del modelo y el número de repeticiones para reproducir el experimento.
+- **Ritmo individual.** Estimar S1, S2 y S3 por piloto con sus vueltas de 2024, teniendo en cuenta compuesto, edad del juego y fase de carrera. Etiquetar salida, entrada y salida de pits, neutralizaciones y tráfico antes del ajuste. Sortear juntos los tres residuos de una vuelta comparable para conservar su relación. Si faltan muestras de una combinación, usar datos del compañero o de la parrilla y registrar esa sustitución. Reservar tandas completas antes de ajustar. Publicar cobertura, sesgo y error absoluto por piloto y sector frente a una referencia sencilla, como la mediana por compuesto.
+- **Lluvia y secado.** Usar un estado de Markov que incluya precipitación y superficie (seca, húmeda o mojada). La transición por vuelta permite que pare de llover y el asfalto siga húmedo. Toda la parrilla comparte esa evolución. Para cada matriz y penalización por compuesto, registrar la sesión usada para estimarla o el supuesto elegido. El experimento en seco de Monza aporta la referencia de ritmo. Los escenarios húmedos requieren validación aparte.
+- **Incidentes.** Sortear una vez por vuelta el número de sucesos de carrera con Poisson(λ), con λ en incidentes por vuelta de toda la parrilla. Asignar por separado afectados entre los coches activos, gravedad y consecuencia. Registrar pérdida local, abandono o neutralización compartida y su duración. Estimar λ a partir de sucesos observados y exposición, o declararlo parámetro de escenario.
+- **Orden y decisiones.** Python mantiene vueltas completadas, paso por sector, tiempo acumulado, neumáticos y estado de cada coche. Aplicar tráfico y oportunidades de adelantamiento según distancia y diferencia de ritmo. Una parada cambia el juego para la vuelta siguiente. Su coste se reparte entre entrada, servicio y salida, evitando volver a sumar la pérdida que ya incluyen los parciales. Los rivales responden a desgaste, pista y tráfico con la misma información disponible al jugador.
+- **Comparación emparejada.** Desde el mismo estado, ejecutar la decisión del usuario y una política de referencia en cada futuro. En seco se podrá usar la secuencia histórica de paradas. Para lluvia se documentará una política que reaccione a la pista. Compartir clima y sorteos externos por vuelta, piloto y evento, permitiendo que el tráfico y las decisiones diverjan. Guardar semilla, versión, parámetros y número de repeticiones. Reportar distribución de puestos, probabilidad de victoria, de mejorar el puesto oficial y de superar la política de referencia, con empates, abandonos e incertidumbre de muestreo. Para un equipo, mostrar ambos pilotos. Para un abandono histórico, informar también la probabilidad de terminar.
 
 ## Python, Next.js y Blender
 
 | Pieza | Qué se construirá |
 |---|---|
 | Python · NumPy y FastAPI | Un motor independiente de la interfaz. El modo carrera devuelve eventos y tiempos por sector. El modo experimento usa el mismo cálculo y devuelve resultados agregados. |
-| Next.js · TypeScript y React Three Fiber | El muro de boxes con vista del circuito, tiempos, condición de pista, neumáticos, botones de decisión y resultados. Los autos recorren la pista en el tiempo calculado por Python. Cambiar la velocidad de reproducción sólo afecta a la animación. |
+| Next.js · TypeScript y Three.js | El muro de boxes con vista del circuito, tiempos, condición de pista, neumáticos, botones de decisión y resultados. Los autos recorren la pista en el tiempo calculado por Python. Cambiar la velocidad de reproducción sólo afecta a la animación. |
 | Blender | Diseño del circuito, boxes, monoplaza y materiales. Se conserva el archivo editable `.blend` y se exporta un `.glb` ligero para la web. Nombres estables para sectores, entrada de pits y piezas que se seleccionen en pantalla. |
 | Grafo de conocimiento · RDFLib | Una ontología pequeña define Auto, JuegoDeNeumáticos, Compuesto, CondiciónDePista, Vuelta y Parada. El grafo relaciona los objetos de la carrera mediante relaciones como `usaJuego`, `tieneCompuesto` y `adecuadoPara`. |
 
@@ -180,14 +169,18 @@ En una vuelta con parada, seguir el sector 3 hasta `Entrada_Pits`, tomar `Ruta_P
 
 ## Plan por entregables
 
-| Hito | Entrega | Se considera terminado cuando… |
+Los hitos 1–3 entregaron el motor didáctico, Monte Carlo emparejado y el muro web. Del hito 4 ya están disponibles el trazado de Monza, sus rutas de pits y el comparador en seco. Los siguientes bloques amplían esa base en orden de dependencia.
+
+| Hito | Trabajo y entrega | Comprobación para cerrar el bloque |
 |---|---|---|
-| 1 · Una carrera en Python | Una carrera por consola con pista Markov, incidentes Poisson, variación de ritmo, desgaste y una estrategia fija de parada. | Imprime vuelta, pista, compuesto, edad del juego, incidentes y tiempos. Se comprueban la repetición con semilla fija, λ = 0, matriz identidad y cambio de neumáticos al final de la vuelta. |
-| 2 · Experimento Monte Carlo | Comparar entrar ahora y esperar dos vueltas desde un punto guardado. | Se exportan resultados emparejados y parámetros. La comparación de estrategias idénticas da cero y una corrida guardada se puede reproducir. |
-| 3 · Muro de boxes web | Conectar Next.js con Python, configurar la carrera, avanzar, parar y consultar resultados. | Una decisión tomada en el navegador cambia los siguientes registros y coincide con el motor de consola para las mismas entradas. Hay instrucciones de arranque verificadas. |
-| 4 · Circuito 3D | Modelar el auto, la pista y los pits en Blender e integrar los GLB. | El auto pasa por los sectores según sus tiempos, entra por el carril de pits cuando corresponde y la reproducción conserva los resultados al cambiar de velocidad. |
-| 5 · Explicación | Añadir la ontología y la consulta por vuelta. | Se puede seleccionar una decisión y ver compuesto, condición y relaciones que respaldan la explicación junto al resultado simulado. |
-| 6 · Entrega académica | Preparar una demostración reproducible y un reporte de supuestos, validaciones y resultados. | Desde la segunda PC se instala con las instrucciones del repositorio, se reproduce la carrera de ejemplo y se obtiene el mismo resultado con la configuración guardada. |
+| 4A · Reconstrucción histórica | Ampliar los datos de la sesión 9590 en `backend/pitwall/datos/`. Cruzar piloto y equipo, cajón, vuelta, sectores, compuesto, edad, paradas, paso por meta, vueltas completadas, penalizaciones y estado final. Conservar fuente, unidades y faltantes. | Cada inscrito figura en la tabla de cobertura. Reproducir orden oficial, doblados y abandonos. Conciliar diferencias de cronometraje por fuente y repetir la importación sin duplicados. |
+| 4B · Ritmo en seco | Extender el ajuste de `monza.py` a toda la parrilla. Generar vueltas por sector, con semilla y costes de pits identificados. | En tandas reservadas, comparar medianas, dispersión y error en segundos por piloto. Investigar desviaciones antes de usar el modelo para recomendar estrategias. |
+| 4C · Carrera de parrilla | Incorporar salida, tráfico, adelantamientos, paradas y clasificación al motor Python. Correr primero en seco con las estrategias de 2024. | Inspeccionar la reincorporación tras una parada, el orden de coches en distinta vuelta y un abandono. Comparar puestos y brechas simulados con los oficiales y explicar las discrepancias. |
+| 4D · Clima e incidentes | Integrar Markov y Poisson con el motor de parrilla. Versionar matrices, tasas y efectos por compuesto para seco, lluvia y secado. | Probar pista siempre seca, secado desde húmedo y regreso de la lluvia. Cada fila de transición suma uno. Con λ = 0 hay cero incidentes y, en muchas corridas, su media se aproxima a la tasa configurada. |
+| 4E · Muro y estrategia | Exponer por FastAPI selección de piloto o equipo, estado observable, orden de parada y comparación Monte Carlo. Mostrar en Next.js las mejores opciones para el objetivo elegido (ganar o mejorar puesto), además de la clasificación histórica. | Dos políticas idénticas empatan en cada par. Repetir semilla y órdenes reproduce el resultado. Probar una orden por coche y dos llegadas al box del equipo en la misma vuelta. |
+| 4F · Reproducción 3D | Modelar el monoplaza en Blender y recorrer el GLB de Monza con los eventos que entrega Python. En pits, enlazar S3 de entrada con S1 de la vuelta siguiente. | Seguir al piloto elegido durante una parada. El tiempo a 1× coincide con los parciales y cambiar velocidad o pausar conserva el resultado de carrera. |
+| 5 · Explicación | Relacionar piloto, juego, superficie y parada con la ontología. Mostrar la evidencia de ritmo y posición junto a la decisión elegida. | Seleccionar una vuelta y reconstruir qué información tenía el estratega al decidir. |
+| 6 · Entrega académica | Guardar una referencia seca y un escenario húmedo, las políticas, semillas y el informe de errores y resultados. | Desde un clon nuevo, reproducir las dos demostraciones y sus distribuciones de puestos con los parámetros guardados. |
 
 ## Cómo cambiar de PC sin perder el punto de trabajo
 
