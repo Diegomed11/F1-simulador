@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { pedir, reloj } from "../../pitwall";
+import Repeticion from "../repeticion";
 import "../monza.css";
 
 type Paso = {
@@ -13,7 +14,7 @@ type Cambio = { vuelta: number; sector: number; gana: string; pierde: string; co
 type Carrera = { cruces: Paso[]; cambios: Cambio[] };
 type Fila = {
   piloto: string; puesto_4a: number | null; puesto_sim: number | null;
-  equipo: string; dorsal: number; p_por_vuelta: number; fiabilidad_por_vuelta: number;
+  equipo: string; dorsal: number; cajon: number; p_por_vuelta: number; fiabilidad_por_vuelta: number;
   fallas_previas: number; vueltas_en_riesgo_previas: number;
   causa_retiro_sim: string | null; vuelta_retiro_sim: number | null;
   puesto_tasa_comun: number | null; causa_retiro_comun: string | null; vuelta_retiro_comun: number | null;
@@ -62,7 +63,7 @@ export default function Parrilla() {
   const sanciones = carrera?.cambios.filter(x => x.contexto === "ajuste_final") ?? [];
   return <>
     <header className="cabecera"><div className="cab-interior"><a className="marca" href="/"><i/><b>PitWall</b></a>
-      <nav><a href="/monza">Monza 2024</a></nav></div></header>
+      <nav><a href="/monza/carrera">Dirigir la carrera</a><a href="/monza">Monza 2024</a></nav></div></header>
     <main className="monza">
       <div><p className="circuito">Monza 2024 · Carrera en seco</p><h1>Reloj de parrilla</h1></div>
       <section><h2>Fiabilidad mecánica</h2>
@@ -85,6 +86,7 @@ export default function Parrilla() {
       {error && <p role="alert">{error}</p>}
       {!error && !aplicado && <p role="status">Cargando cruces de sector…</p>}
       {datos && aplicado && !error && <>
+        <Repeticion cruces={datos[modo].cruces} inscritos={datos.comparacion}/>
         <section><h2>Orden de paso</h2>
           <p>Elige una línea de cronometraje para ver quién llegó primero y con qué diferencia.</p>
           <label>Reloj<select value={modo} onChange={e => setModo(e.target.value as typeof modo)}>

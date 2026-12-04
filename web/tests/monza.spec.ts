@@ -37,10 +37,10 @@ test("el reloj distingue un ciclo de pits de una inversión en pista", async ({ 
   await page.getByRole("link", { name: "Reloj de parrilla" }).click();
   await page.getByRole("combobox", { name: /Reloj/ }).selectOption("observado");
   await expect(page.getByText("Ciclo de pits · PER quedó por delante de VER")).toBeVisible();
-  await page.getByRole("slider").fill("4");
+  await page.getByRole("slider", {name:/Vuelta/}).fill("4");
   await expect(page.getByText("En pista · OCO quedó por delante de TSU")).toBeVisible();
   await page.getByRole("combobox", { name: /Reloj/ }).selectOption("simulado");
-  await page.getByRole("slider").fill("159");
+  await page.getByRole("slider", {name:/Vuelta/}).fill("159");
   const orden = page.getByRole("table").first().getByRole("row");
   await expect(orden.nth(1)).toContainText("NOR");
   await expect(page.getByText("Retirado · 7 v. completadas").first()).toBeVisible();
@@ -60,9 +60,9 @@ test("cada coche tiene su tasa y deja de registrar sectores al retirarse", async
   await expect(sainz).toContainText("0.0404 %");
   await expect(page.getByText("Debut · referencia del equipo")).toBeVisible();
   await expect(leclerc.getByRole("cell").last()).toHaveText("P3");
-  await page.getByRole("slider").fill("105");
+  await page.getByRole("slider", {name:/Vuelta/}).fill("105");
   await expect(page.getByRole("table").first().getByText("LEC", { exact: true })).toBeVisible();
-  await page.getByRole("slider").fill("106");
+  await page.getByRole("slider", {name:/Vuelta/}).fill("106");
   await expect(page.getByRole("table").first().getByText("LEC", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("table").first().getByText("SAI", { exact: true })).toBeVisible();
   await tasa.selectOption("equipos");

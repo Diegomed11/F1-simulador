@@ -1,0 +1,16 @@
+@prefix pw: <https://pitwall.local/ontologia#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+
+pw:Auto a rdfs:Class . pw:Piloto a rdfs:Class . pw:JuegoDeNeumaticos a rdfs:Class .
+pw:Compuesto a rdfs:Class . pw:CondicionDePista a rdfs:Class . pw:Vuelta a rdfs:Class .
+pw:Parada a rdfs:Class .
+pw:conduce a rdf:Property ; rdfs:domain pw:Piloto ; rdfs:range pw:Auto .
+pw:usaJuego a rdf:Property ; rdfs:domain pw:Vuelta ; rdfs:range pw:JuegoDeNeumaticos .
+pw:tieneCompuesto a rdf:Property ; rdfs:domain pw:JuegoDeNeumaticos ; rdfs:range pw:Compuesto .
+pw:adecuadoPara a rdf:Property ; rdfs:domain pw:Compuesto ; rdfs:range pw:CondicionDePista .
+pw:seca a pw:CondicionDePista . pw:humeda a pw:CondicionDePista . pw:mojada a pw:CondicionDePista .
+pw:MEDIUM a pw:Compuesto ; pw:adecuadoPara pw:seca .
+pw:HARD a pw:Compuesto ; pw:adecuadoPara pw:seca .
+pw:SOFT a pw:Compuesto ; pw:adecuadoPara pw:seca .
+pw:INTERMEDIATE a pw:Compuesto ; pw:adecuadoPara pw:humeda,pw:mojada .

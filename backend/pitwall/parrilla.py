@@ -93,6 +93,8 @@ class Paso:
     estado: str = "en_carrera"
     puesto_cruce: int = 0
     gap_cruce_ms: int = 0
+    servicio_ms: int | None = None
+    cola_ms: int = 0
 
 
 def perdida_base(coches, modelo):
@@ -225,13 +227,18 @@ def carrera(coches, ajustes, modelo, perdidas, simular, riesgos=None, semilla=42
         if causa:
             retiros[piloto] = causa
     cerrar_carrera(caminos, retiros)
+    return clasificar(coches, caminos, retiros, ajustes)
+
+
+def clasificar(coches, caminos, retiros, ajustes, detalle=True):
     for piloto, camino in caminos.items():
         if camino:
             camino[-1].estado = "retirado" if piloto in retiros else "meta"
     lineas = defaultdict(dict)
-    for piloto, camino in caminos.items():
-        for paso in camino:
-            lineas[paso.vuelta, paso.sector][piloto] = paso
+    if detalle:
+        for piloto, camino in caminos.items():
+            for paso in camino:
+                lineas[paso.vuelta, paso.sector][piloto] = paso
     antes = {p: int(f[0]["cajon"]) for p, f in coches.items()}
     cambios = []
     for (n, s), ahora in sorted(lineas.items()):
@@ -287,6 +294,8 @@ def carrera(coches, ajustes, modelo, perdidas, simular, riesgos=None, semilla=42
             vueltas_perdidas=deficit,
             brecha_ms=brecha,
         )
+    if not detalle:
+        return dict(resultado=resultado)
     cronologia = sorted(
         (x for camino in caminos.values() for x in camino),
         key=lambda p: (p.reloj_ms, p.piloto),
@@ -350,6 +359,7 @@ def comparar(fiabilidad=FIABILIDAD_PREDETERMINADA, semilla=42):
             dict(
                 piloto=p,
                 dorsal=int(coches[p][0]["dorsal"]),
+                cajon=int(coches[p][0]["cajon"]),
                 equipo=coches[p][0]["equipo"],
                 **perfiles[p],
                 p_por_vuelta=riesgos[p],

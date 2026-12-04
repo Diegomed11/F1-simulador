@@ -1,0 +1,644 @@
+{
+  "parametros": {
+    "piloto": "SAI",
+    "ambito": "piloto",
+    "clima": "seco",
+    "semilla": 2024,
+    "tasa_incidentes": 0.08,
+    "a": {
+      "ordenes": [
+        {
+          "vuelta": 15,
+          "compuesto": "HARD",
+          "piloto": null
+        }
+      ],
+      "adaptar_lluvia": true
+    },
+    "b": {
+      "ordenes": [
+        {
+          "vuelta": 16,
+          "compuesto": "HARD",
+          "piloto": null
+        },
+        {
+          "vuelta": 38,
+          "compuesto": "HARD",
+          "piloto": null
+        }
+      ],
+      "adaptar_lluvia": true
+    },
+    "desde": 1,
+    "repeticiones": 64
+  },
+  "resultado_plan_a": {
+    "NOR": {
+      "puesto": 1,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4476062,
+      "ajuste_ms": 0,
+      "total_ms": 4476062,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 0,
+      "puesto_real": 3
+    },
+    "PIA": {
+      "puesto": 2,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4478666,
+      "ajuste_ms": 0,
+      "total_ms": 4478666,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 2604,
+      "puesto_real": 2
+    },
+    "LEC": {
+      "puesto": 3,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4497696,
+      "ajuste_ms": 0,
+      "total_ms": 4497696,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 21634,
+      "puesto_real": 1
+    },
+    "HAM": {
+      "puesto": 4,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4498758,
+      "ajuste_ms": 0,
+      "total_ms": 4498758,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 22696,
+      "puesto_real": 5
+    },
+    "SAI": {
+      "puesto": 5,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4512605,
+      "ajuste_ms": 0,
+      "total_ms": 4512605,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 36543,
+      "puesto_real": 4
+    },
+    "RUS": {
+      "puesto": 6,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4514040,
+      "ajuste_ms": 0,
+      "total_ms": 4514040,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 37978,
+      "puesto_real": 7
+    },
+    "VER": {
+      "puesto": 7,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4518268,
+      "ajuste_ms": 0,
+      "total_ms": 4518268,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 42206,
+      "puesto_real": 6
+    },
+    "PER": {
+      "puesto": 8,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4528880,
+      "ajuste_ms": 0,
+      "total_ms": 4528880,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 52818,
+      "puesto_real": 8
+    },
+    "MAG": {
+      "puesto": 9,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4549031,
+      "ajuste_ms": 0,
+      "total_ms": 4549031,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 72969,
+      "puesto_real": 10
+    },
+    "ALO": {
+      "puesto": 10,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4551075,
+      "ajuste_ms": 0,
+      "total_ms": 4551075,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 75013,
+      "puesto_real": 11
+    },
+    "ALB": {
+      "puesto": 11,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 53,
+      "pista_ms": 4551573,
+      "ajuste_ms": 0,
+      "total_ms": 4551573,
+      "vueltas_perdidas": 0,
+      "brecha_ms": 75511,
+      "puesto_real": 9
+    },
+    "COL": {
+      "puesto": 12,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 52,
+      "pista_ms": 4480453,
+      "ajuste_ms": 0,
+      "total_ms": 4480453,
+      "vueltas_perdidas": 1,
+      "brecha_ms": null,
+      "puesto_real": 12
+    },
+    "RIC": {
+      "puesto": 13,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 52,
+      "pista_ms": 4481888,
+      "ajuste_ms": 0,
+      "total_ms": 4481888,
+      "vueltas_perdidas": 1,
+      "brecha_ms": null,
+      "puesto_real": 13
+    },
+    "STR": {
+      "puesto": 14,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 52,
+      "pista_ms": 4484314,
+      "ajuste_ms": 0,
+      "total_ms": 4484314,
+      "vueltas_perdidas": 1,
+      "brecha_ms": null,
+      "puesto_real": 19
+    },
+    "HUL": {
+      "puesto": 15,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 52,
+      "pista_ms": 4491868,
+      "ajuste_ms": 0,
+      "total_ms": 4491868,
+      "vueltas_perdidas": 1,
+      "brecha_ms": null,
+      "puesto_real": 17
+    },
+    "GAS": {
+      "puesto": 16,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 52,
+      "pista_ms": 4500274,
+      "ajuste_ms": 0,
+      "total_ms": 4500274,
+      "vueltas_perdidas": 1,
+      "brecha_ms": null,
+      "puesto_real": 15
+    },
+    "OCO": {
+      "puesto": 17,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 52,
+      "pista_ms": 4504074,
+      "ajuste_ms": 0,
+      "total_ms": 4504074,
+      "vueltas_perdidas": 1,
+      "brecha_ms": null,
+      "puesto_real": 14
+    },
+    "ZHO": {
+      "puesto": 18,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 52,
+      "pista_ms": 4504618,
+      "ajuste_ms": 0,
+      "total_ms": 4504618,
+      "vueltas_perdidas": 1,
+      "brecha_ms": null,
+      "puesto_real": 18
+    },
+    "BOT": {
+      "puesto": 19,
+      "causa_retiro": null,
+      "vuelta_retiro": null,
+      "vueltas": 52,
+      "pista_ms": 4508216,
+      "ajuste_ms": 0,
+      "total_ms": 4508216,
+      "vueltas_perdidas": 1,
+      "brecha_ms": null,
+      "puesto_real": 16
+    },
+    "TSU": {
+      "puesto": null,
+      "causa_retiro": "accidente",
+      "vuelta_retiro": 6,
+      "vueltas": 5,
+      "pista_ms": 440916,
+      "ajuste_ms": 0,
+      "total_ms": 440916,
+      "vueltas_perdidas": 48,
+      "brecha_ms": null,
+      "puesto_real": null
+    }
+  },
+  "montecarlo": {
+    "repeticiones": 64,
+    "corte_ms": 0,
+    "desde": 1,
+    "seleccion": [
+      "SAI"
+    ],
+    "pares": {
+      "A": 28,
+      "empate": 35,
+      "B": 1
+    },
+    "politicas": {
+      "A": {
+        "p_ganar": 0.0,
+        "p_mejorar": 0.0625,
+        "puestos_medios": 6.140625,
+        "distribucion": {
+          "SAI": {
+            "5": 17,
+            "NC": 3,
+            "6": 32,
+            "7": 3,
+            "3": 4,
+            "4": 5
+          }
+        }
+      },
+      "B": {
+        "p_ganar": 0.0,
+        "p_mejorar": 0.0,
+        "puestos_medios": 6.578125,
+        "distribucion": {
+          "SAI": {
+            "6": 29,
+            "NC": 3,
+            "5": 11,
+            "7": 15,
+            "4": 6
+          }
+        }
+      }
+    },
+    "muestras": [
+      {
+        "semilla_futura": 3345857025,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 1283921739,
+        "puestos_a": 21,
+        "puestos_b": 21
+      },
+      {
+        "semilla_futura": 4213262152,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 4260695837,
+        "puestos_a": 5,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 2075426088,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 1665085283,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2147335092,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 4020372890,
+        "puestos_a": 5,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 1493618314,
+        "puestos_a": 7,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 4278407407,
+        "puestos_a": 3,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 94054834,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2822224063,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2565828179,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 2698742567,
+        "puestos_a": 3,
+        "puestos_b": 4
+      },
+      {
+        "semilla_futura": 1346100274,
+        "puestos_a": 5,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 4053050444,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2929659443,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 1476061814,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 787264773,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 226809132,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 921625650,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 2419464746,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 309658044,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 3331840367,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2137993635,
+        "puestos_a": 5,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 4068015060,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 1690009362,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2708718395,
+        "puestos_a": 7,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 476817815,
+        "puestos_a": 4,
+        "puestos_b": 4
+      },
+      {
+        "semilla_futura": 2990933242,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 125201663,
+        "puestos_a": 3,
+        "puestos_b": 4
+      },
+      {
+        "semilla_futura": 730276895,
+        "puestos_a": 6,
+        "puestos_b": 4
+      },
+      {
+        "semilla_futura": 718530111,
+        "puestos_a": 5,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 637374897,
+        "puestos_a": 7,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 370623870,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 4212297338,
+        "puestos_a": 21,
+        "puestos_b": 21
+      },
+      {
+        "semilla_futura": 1203162538,
+        "puestos_a": 3,
+        "puestos_b": 4
+      },
+      {
+        "semilla_futura": 42315353,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 1726809508,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 3101290593,
+        "puestos_a": 4,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 3689810146,
+        "puestos_a": 5,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 1691409596,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 664888456,
+        "puestos_a": 5,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2046144253,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 883048094,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2141643738,
+        "puestos_a": 4,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 1157410805,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 22016279,
+        "puestos_a": 5,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 4272886403,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2215227909,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 3006495194,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 3593165059,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 2008002035,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 1649240273,
+        "puestos_a": 4,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 3700141634,
+        "puestos_a": 4,
+        "puestos_b": 4
+      },
+      {
+        "semilla_futura": 2189597946,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 2678100460,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 3284890087,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 356859884,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 1487310958,
+        "puestos_a": 21,
+        "puestos_b": 21
+      },
+      {
+        "semilla_futura": 3396117264,
+        "puestos_a": 6,
+        "puestos_b": 7
+      },
+      {
+        "semilla_futura": 3919466146,
+        "puestos_a": 6,
+        "puestos_b": 6
+      },
+      {
+        "semilla_futura": 3059000541,
+        "puestos_a": 5,
+        "puestos_b": 5
+      },
+      {
+        "semilla_futura": 1623105190,
+        "puestos_a": 6,
+        "puestos_b": 6
+      }
+    ]
+  }
+}

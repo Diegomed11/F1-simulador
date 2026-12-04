@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .monza import comparar_monza
+from .api_monza import router as monza_router
 from .parrilla import (
     FIABILIDAD_PREDETERMINADA,
     MODOS_FIABILIDAD,
@@ -20,6 +21,7 @@ from .simulacion import (
 )
 
 app = FastAPI(title="PitWall", version="0.3.0")
+app.include_router(monza_router)
 REFERENCIA = Path(__file__).resolve().parents[2] / "ejemplos" / "estado_v18.json"
 CantidadVueltas = Annotated[int, Field(strict=True, ge=1, le=60)]
 Semilla = Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]

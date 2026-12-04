@@ -166,9 +166,7 @@ class Modelo:
         muestra = self.y[[v.compuesto == compuesto for v in self.muestras]]
         return np.median(muestra if len(muestra) else self.y, axis=0)
 
-    def simular(self, piloto, compuesto, edad, vuelta, rng):
-        """Sortea los tres residuos de la misma vuelta; rng controla la semilla."""
-        base = self.predecir(piloto, compuesto, edad, vuelta)
+    def residuos_para(self, piloto, compuesto):
         grupos = [
             [
                 i
@@ -184,7 +182,15 @@ class Modelo:
         ]
         grupo = next((g for g in grupos if len(g) >= 5), range(len(self.muestras)))
         residuos = self.residuos[grupo]
-        return base + residuos[rng.integers(len(residuos))] - residuos.mean(axis=0)
+        return residuos - residuos.mean(axis=0)
+
+    def simular(self, piloto, compuesto, edad, vuelta, rng):
+        """Sortea los tres residuos de la misma vuelta; rng controla la semilla."""
+        residuos = self.residuos_para(piloto, compuesto)
+        return (
+            self.predecir(piloto, compuesto, edad, vuelta)
+            + residuos[rng.integers(len(residuos))]
+        )
 
 
 def ajustar():

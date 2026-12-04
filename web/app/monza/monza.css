@@ -1,4 +1,5 @@
 .monza { display:grid; gap:1.6rem; }
+.monza>* { min-width:0; }
 .monza h2 { margin-bottom:.5rem; }
 .monza figure { margin:0; }
 .monza figcaption,.monza footer { color:var(--muted); padding:.4rem 0; }
@@ -10,3 +11,19 @@
 .monza .tabla { margin:.8rem 0; }
 .monza section { padding:1.2rem; background:white; border:1px solid var(--line); border-radius:.5rem; }
 .monza .resultado { margin-top:1rem; }
+.monza .cine { height:clamp(300px,46vw,590px); background:#bfd8d7; }
+.cine .lienzo { width:100%; height:100%; }
+.cine .televisor { position:absolute;bottom:1rem;left:1rem;background:#192c33eb;color:#fff;
+  border-left:4px solid #edb857;padding:.45rem .8rem;border-radius:.2rem;font-variant-numeric:tabular-nums; }
+.mandos { display:flex;flex-wrap:wrap;align-items:end;gap:.8rem;margin:.9rem 0; }
+.mandos label { display:grid;gap:.25rem; }
+.repeticion input[type=range] { width:100%;max-width:none; }
+.monza .estrategias { display:block; }
+.sin-borde { border:0; padding:0; margin:0; min-width:0; }
+.planes { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:1rem; }
+.plan { border:1px solid var(--line);padding:.8rem;min-width:0;border-radius:.4rem; }
+.plan legend { font-weight:700; }
+.orden { display:flex;align-items:end;flex-wrap:wrap;gap:.6rem;margin-bottom:.7rem; }
+.orden input[type=number] { width:4.6rem; }
+.plan .en-linea { display:flex;align-items:center;gap:.4rem;margin-top:.7rem; }
+.grafo { white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:1rem; }

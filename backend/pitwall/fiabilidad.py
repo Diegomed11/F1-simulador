@@ -30,6 +30,12 @@ PILOTOS_F1DB = {
 
 def estimar_por_coche(equipos, participaciones):
     """Combina inscripción, resto del constructor y resto de la parrilla."""
+    return estimar_inscripciones(
+        {p: (equipo, PILOTOS_F1DB[p]) for p, equipo in equipos.items()}, participaciones
+    )
+
+
+def estimar_inscripciones(inscripciones, participaciones):
     fallas, exposicion = Counter(), Counter()
     fallas_equipo, exposicion_equipo = Counter(), Counter()
     for fila in participaciones:
@@ -48,8 +54,8 @@ def estimar_por_coche(equipos, participaciones):
     k = median(n for n in exposicion.values() if n > 0)
     total_fallas, total_vueltas = fallas.total(), exposicion.total()
     perfiles = {}
-    for piloto, equipo in equipos.items():
-        coche = (equipo, PILOTOS_F1DB[piloto])
+    for piloto, coche in inscripciones.items():
+        equipo = coche[0]
         f, n = fallas[coche], exposicion[coche]
         f_equipo, n_equipo = fallas_equipo[equipo], exposicion_equipo[equipo]
         p_resto = (total_fallas - f_equipo) / (total_vueltas - n_equipo)

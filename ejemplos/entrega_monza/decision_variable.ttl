@@ -1,0 +1,79 @@
+@prefix pw: <https://pitwall.local/ontologia#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+pw:Auto a rdfs:Class .
+
+pw:Compuesto a rdfs:Class .
+
+pw:CondicionDePista a rdfs:Class .
+
+pw:JuegoDeNeumaticos a rdfs:Class .
+
+pw:Parada a rdfs:Class .
+
+pw:Piloto a rdfs:Class .
+
+pw:Vuelta a rdfs:Class .
+
+pw:INTERMEDIATE a pw:Compuesto ;
+    pw:adecuadoPara pw:humeda,
+        pw:mojada .
+
+pw:MEDIUM a pw:Compuesto ;
+    pw:adecuadoPara pw:seca .
+
+pw:SAI-vuelta-15 a pw:Vuelta ;
+    pw:auto pw:auto-SAI ;
+    pw:brechaS 1.592e+00 ;
+    pw:costeParar 3.212819e+03 ;
+    pw:costeSeguir 3.210602e+03 ;
+    pw:delante pw:auto-NOR ;
+    pw:edad 10 ;
+    pw:instanteMs 1264252 ;
+    pw:ordena pw:SAI-parada-v15 ;
+    pw:puestoEnLinea 3 ;
+    pw:razon "Orden del muro" ;
+    pw:superficie pw:seca ;
+    pw:usaJuego pw:SAI-juego-3 .
+
+pw:SOFT a pw:Compuesto ;
+    pw:adecuadoPara pw:seca .
+
+pw:adecuadoPara a rdf:Property ;
+    rdfs:domain pw:Compuesto ;
+    rdfs:range pw:CondicionDePista .
+
+pw:conduce a rdf:Property ;
+    rdfs:domain pw:Piloto ;
+    rdfs:range pw:Auto .
+
+pw:piloto-SAI a pw:Piloto ;
+    pw:conduce pw:auto-SAI .
+
+pw:tieneCompuesto a rdf:Property ;
+    rdfs:domain pw:JuegoDeNeumaticos ;
+    rdfs:range pw:Compuesto .
+
+pw:usaJuego a rdf:Property ;
+    rdfs:domain pw:Vuelta ;
+    rdfs:range pw:JuegoDeNeumaticos .
+
+pw:SAI-juego-3 a pw:JuegoDeNeumaticos ;
+    pw:tieneCompuesto pw:HARD .
+
+pw:SAI-parada-v15 a pw:Parada ;
+    pw:monta pw:HARD .
+
+pw:humeda a pw:CondicionDePista .
+
+pw:mojada a pw:CondicionDePista .
+
+pw:HARD a pw:Compuesto ;
+    pw:adecuadoPara pw:seca .
+
+pw:auto-SAI a pw:Auto ;
+    pw:riesgoPorVuelta 4.040144e-04 .
+
+pw:seca a pw:CondicionDePista .
