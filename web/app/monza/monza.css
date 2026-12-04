@@ -1,0 +1,12 @@
+.monza { display:grid; gap:1.6rem; }
+.monza h2 { margin-bottom:.5rem; }
+.monza figure { margin:0; }
+.monza figcaption,.monza footer { color:var(--muted); padding:.4rem 0; }
+.vista-monza { position:relative; height:clamp(220px,34vw,420px); overflow:hidden; border-radius:.5rem; background:#e9efe8; }
+.vista-monza span { position:absolute; inset:1rem; }
+.monza form { display:flex; align-items:end; flex-wrap:wrap; gap:1rem; margin:1rem 0; }
+.monza input[type=number] { max-width:9rem; }
+.monza input[type=range] { width:min(100%,32rem); }
+.monza .tabla { margin:.8rem 0; }
+.monza section { padding:1.2rem; background:white; border:1px solid var(--line); border-radius:.5rem; }
+.monza .resultado { margin-top:1rem; }

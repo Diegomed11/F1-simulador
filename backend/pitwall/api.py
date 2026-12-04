@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .monza import comparar_monza
 from .estado import PuntoGuardado, leer_punto
 from .montecarlo import comparar, resumir
 from .simulacion import (
@@ -113,3 +114,16 @@ def experimento(entrada: Experimento) -> Resultado:
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return Resultado(**resumir(pares))
+
+class PlanMonza(Entrada):
+    una: int = Field(default=15, strict=True, ge=1, le=52)
+    primera: int = Field(default=16, strict=True, ge=1, le=51)
+    segunda: int = Field(default=38, strict=True, ge=2, le=52)
+
+
+@app.post("/api/monza")
+def monza(plan: PlanMonza):
+    try:
+        return comparar_monza(plan.una, plan.primera, plan.segunda)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

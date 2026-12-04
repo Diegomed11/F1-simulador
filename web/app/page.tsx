@@ -150,6 +150,7 @@ export default function Muro() {
             <a href="#carrera">Carrera</a>
             <a href="#estrategia">Estrategia</a>
             <a href="#historial">Historial</a>
+            <a href="/monza">Monza 2024</a>
           </nav>
         </div>
       </header>

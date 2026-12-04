@@ -6,15 +6,33 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 3 de diciembre de 2026 |
 |---|---|
-| Etapa | **Hito 4 en curso. Circuito y carril de pits disponibles.** |
-| Disponible | [Circuito editable](assets/blender/circuito.blend) y [modelo web](web/public/models/circuito.glb). El muro del hito 3 sigue ofreciendo la carrera interactiva y la comparación Monte Carlo. |
-| Cómo comprobar este punto | Abrir el original en Blender 5.3 o importar el GLB en una escena vacía. Con Next.js en marcha, el archivo se sirve en `/models/circuito.glb`. |
-| Pruebas del bloque | Se reabrió el original, se importó y renderizó el GLB y se verificaron sus mallas de pista, el cierre de las rutas y la coincidencia de los tres marcadores de pits. El GLB es autocontenido (194 168 bytes). El hito 3 registró 17 pruebas de Python, 4 de integración y la compilación de Next.js aprobadas. |
-| Primer paso en la otra PC | Modelar el monoplaza y probarlo en la web con una vuelta completada del historial. Usar las rutas del circuito descritas abajo. |
-| Integración pendiente | Reproducir los tres sectores con las duraciones de `sectores_s`, desviar el auto cuando `monta_al_final` tenga valor y detenerlo en el punto de servicio. Verificar que la vuelta dura `tiempo_s` a velocidad 1×, incluidos tránsito y servicio, y que cambiar la velocidad sólo altera la animación. |
-| Bloqueos conocidos | Ninguno para continuar con el monoplaza. |
+| Etapa | **Hito 4 en curso. Monza 2024 se puede explorar y comparar en el muro.** |
+| Disponible | [Original de Monza](assets/blender/monza_2024.blend), [GLB](web/public/models/monza_2024.glb), [cronometraje](backend/pitwall/datos/monza_2024.csv), [modelo por sector](backend/pitwall/monza.py) y [pantalla de comparación](web/app/monza/page.tsx). |
+| Cómo comprobar este punto | Seguir «Arrancar el muro de boxes», abrir **Monza 2024** y comparar las vueltas 15 frente a 16 y 38. El resultado estimado A − B es −7.305 s. El circuito de prueba y el experimento de lluvia siguen disponibles como referencias didácticas. |
+| Pruebas del bloque | Compilación de producción de Next.js, 17 pruebas de Python y 5 de integración aprobadas. La prueba de Monza comprueba longitud y continuidad del GLB, uniones de pits, cronometraje incompleto, rechazo de paradas en orden inverso y recálculo desde el navegador. |
+| Primer paso en la otra PC | Modelar el monoplaza y animar una vuelta de Monza con los parciales observados. En una parada, continuar por el carril entre S3 de la vuelta de entrada y S1 de la siguiente. |
+| Pendiente | Reproducción con auto, pausa y control de velocidad. Para ampliar la validación predictiva, repetir el ajuste con otras carreras y condiciones. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
+
+## Monza 2024 · una parada frente a dos
+
+En el muro, abrir [Monza 2024](http://127.0.0.1:3000/monza). El formulario compara 53 vueltas sobre seco y permite cambiar la vuelta de cada parada. El selector muestra tiempos de cada sector, compuesto y tiempo total de la vuelta para los dos pilotos y los dos planes.
+
+| Piloto | Tandas observadas | Vueltas de entrada | Tiempo en carril |
+|---|---|---|---|
+| Charles Leclerc | Medio 1–15, duro 16–53 | 15 | 24.551 s |
+| Oscar Piastri | Medio 1–16, duro 17–38, duro 39–53 | 16 y 38 | 23.793 y 24.670 s |
+
+El medio era el C4 y el duro el C3. En la vuelta 30, Leclerc registró 27.361 / 28.259 / 27.739 s y Piastri 27.449 / 28.095 / 27.424 s. El CSV conserva las 53 vueltas de cada uno y las de los dos pilotos de calibración. Un campo vacío indica un parcial ausente en OpenF1 (S1 de Leclerc en la vuelta 52). La clasificación oficial da 1:14:40.727 para Leclerc y +2.664 s para Piastri. La pantalla toma esa diferencia de la clasificación oficial. Las sumas de vueltas del proveedor de telemetría difieren ligeramente.
+
+**Fuentes.** OpenF1, sesión 9590, dorsales 16, 81, 55 y 4. El CSV cruza los recursos `laps` y `stints` por piloto y número de vuelta. Los tiempos de carril proceden del resumen oficial. Las paradas se numeran por la vuelta de entrada. [Parciales](https://api.openf1.org/v1/laps?session_key=9590&driver_number=16) · [Tandas](https://api.openf1.org/v1/stints?session_key=9590&driver_number=81) · [Paradas](https://www.formula1.com/en/results/2024/races/1244/italy/pit-stop-summary) · [Clasificación](https://www.formula1.com/en/results/2024/races/1244/italy/race-result) · [Compuestos Pirelli](https://press.pirelli.com/art-history-and-speed-monza-gets-ever-more-special/).
+
+**Modelo.** En cada sector se ajustan por mínimos cuadrados el ritmo base, el avance de la carrera, el compuesto, la edad del juego en vueltas y una diferencia constante de piloto. El ajuste usa las vueltas de Sainz y Norris y excluye salida, entrada y vuelta posterior a pits. Para esos tres casos se añaden por sector las medianas de sus residuos en los ejemplos excluidos. El coste neto de una parada suma entrada y vuelta posterior (25.521 s estimados, incluye calentamiento y otras variaciones de ritmo). Los tiempos oficiales de carril se muestran por separado. Ambos planes usan el mismo coche promedio, sin tráfico explícito ni incidentes. Los cambios de estrategia son estimaciones deterministas. Tandas que excedan las edades observadas extrapolan la tendencia lineal.
+
+**Validación.** Las estrategias históricas favorecen una parada por 7.305 s en el coche común. La ventaja observada entre los dos pilotos fue de 2.664 s. La diferencia entre esos márgenes es de 4.641 s. El error absoluto medio por vuelta en los pilotos reservados es 0.300 s para Leclerc y 0.411 s para Piastri. La comparación oficial incluye las diferencias de coche, piloto y tráfico. Una sola carrera no permite aislar el efecto causal ni estimar la probabilidad de ganar. El experimento de lluvia de la vuelta 18 usa otro circuito, compuestos y supuestos.
+
+**Geometría.** La línea de carrera procede de las posiciones de Leclerc en la vuelta 30. Se interpolaron la meta y los parciales con los tiempos de esa vuelta, se cerró la pequeña discontinuidad de muestreo y se escaló la polilínea en planta a 5 793 m. La ruta de pits sigue su parada de las vueltas 15–16 con los extremos ajustados a la trazada. La altura, el ancho, los pianos y los garajes son esquemáticos. El GLB incluye `Ruta_S1`, `Ruta_S2`, `Ruta_S3` y `Ruta_Pits` con coordenadas ordenadas en `extras.puntos_gltf`, además de `Entrada_Pits`, `Servicio_Pits` y `Salida_Pits`. En Monza la salida está en el sector 1. [Posiciones de OpenF1](https://openf1.org/docs/#location) · [Ficha del circuito](https://www.formula1.com/en/racing/2024/italy).
 
 ## Arrancar el muro de boxes
 
@@ -154,7 +172,7 @@ Una consulta que justifica el grafo es **«¿Qué compuesto disponible es compat
 
 El motor, la API y las pruebas de Python están en `backend/`. La interfaz y sus pruebas de integración están en `web/`. El hito 4 guarda los originales en `assets/blender/` y sus modelos exportados en `web/public/models/`.
 
-### Rutas del circuito para la reproducción 3D
+### Rutas del circuito ficticio de prueba para la reproducción 3D
 
 Las mallas visibles se llaman `Sector_1`, `Sector_2`, `Sector_3` y `Carril_Pits`. En el GLB, los nodos `Ruta_S1`, `Ruta_S2`, `Ruta_S3` y `Ruta_Pits` contienen la propiedad extra `puntos_gltf`. Three.js la expone en `node.userData.puntos_gltf`. Leer el arreglo de tres en tres como coordenadas de escena `(x, y, z)` en metros, con Y hacia arriba y los puntos ordenados en sentido de carrera. Los extremos consecutivos coinciden. Para recorrer un sector a ritmo uniforme, interpolar por distancia acumulada entre puntos.
 
