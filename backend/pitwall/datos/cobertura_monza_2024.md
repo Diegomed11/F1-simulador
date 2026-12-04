@@ -36,7 +36,7 @@ M = medio, H = duro, S = blando. NC = sin clasificación. El guion indica que lo
 - 10 SECOND TIME PENALTY FOR CAR 3 (RIC)
 - 10 SECOND TIME PENALTY FOR CAR 20 (MAG)
 
-La clasificación oficial ya incorpora las sanciones. Para reconstruir el orden en pista queda por identificar cuáles se cumplieron en boxes y cuáles se aplicaron al resultado.
+La clasificación oficial ya incorpora las sanciones. El [informe de conciliación](monza_2024_conciliacion.csv) detalla el ajuste entre el reloj en pista y el resultado publicado.
 
 **Fuentes consultadas**
 

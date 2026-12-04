@@ -138,7 +138,7 @@ def generar():
         mensaje = evento["message"]
         if "SECOND TIME PENALTY FOR CAR" in mensaje:
             lineas.append("- " + mensaje.split(" - ")[0].removeprefix("FIA STEWARDS: "))
-    lineas.extend(["", "La clasificación oficial ya incorpora las sanciones. Para reconstruir el orden en pista queda por identificar cuáles se cumplieron en boxes y cuáles se aplicaron al resultado.",
+    lineas.extend(["", "La clasificación oficial ya incorpora las sanciones. El [informe de conciliación](monza_2024_conciliacion.csv) detalla el ajuste entre el reloj en pista y el resultado publicado.",
                    "", "**Fuentes consultadas**", ""])
     lineas.extend(f"- [{k}]({url})" for k,url in fuentes.items())
     DESTINO.write_text("\n".join(lineas)+"\n",encoding="utf-8")

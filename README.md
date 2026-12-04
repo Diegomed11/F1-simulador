@@ -6,14 +6,28 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 3 de diciembre de 2026 |
 |---|---|
-| Etapa | Hito 4A en curso. Se completó la [tabla de cobertura de los 20 pilotos](backend/pitwall/datos/cobertura_monza_2024.md). |
-| Disponible | Prototipo de Markov, Poisson y Monte Carlo, muro web y [Monza 3D](web/public/models/monza_2024.glb). La [comparación actual](backend/pitwall/monza.py) usa cuatro pilotos y estima tiempos para dos planes de paradas en seco. |
+| Etapa | **Hito 4A cerrado.** Se reconstruyeron las vueltas y la clasificación de toda la parrilla. Sigue el hito 4B, ritmo individual en seco. |
+| Disponible | [Vueltas de los 20 pilotos](backend/pitwall/datos/monza_2024_vueltas.csv), [conciliación por piloto](backend/pitwall/datos/monza_2024_conciliacion.csv) y [auditoría de cobertura](backend/pitwall/datos/cobertura_monza_2024.md). El comparador web actual usa la muestra original de cuatro pilotos. |
 | Cómo comprobar el prototipo | Seguir «Arrancar el muro de boxes», abrir Monza 2024 y comparar 15 frente a 16 y 38. El resultado de referencia A − B es −7.305 s. |
-| Verificación del bloque | Desde la raíz, ejecutar `python backend/pitwall/datos/cobertura_monza_2024.py` con acceso a internet. Dos ejecuciones produjeron el mismo informe. Se cruzaron los 20 cajones y resultados oficiales, 1 008 vueltas completadas, 50 tandas y 30 paradas. |
-| Primer paso en la otra PC | Exportar los registros normalizados por piloto y vuelta para los 20 dorsales. Conservar los tres S1 ausentes y la vuelta 8 incompleta de Tsunoda. Después conciliar los tiempos acumulados con clasificación y penalizaciones antes de ajustar ritmos. |
-| Dependencias abiertas | OpenF1 conserva la duración en carril para las 30 paradas, pero falta la duración detenida. Para reconstruir el orden en pista hay que distinguir sanciones servidas y aplicadas al resultado. |
+| Verificación del bloque | Dos ejecuciones de `uv run --script backend/pitwall/datos/consolidar_monza_2024.py` generaron CSV idénticos. Se comprobaron el orden final y los 20 tiempos FIA al milisegundo. Pasaron las 17 pruebas de Python. |
+| Primer paso en la otra PC | En el CSV completo, etiquetar vueltas de salida, entrada y salida de pits, tráfico y neutralizaciones. Reservar tandas completas por piloto antes de ajustar los ritmos de 4B. |
+| Limitaciones de los datos | Faltan tres S1 y la duración detenida de las 30 paradas. La diferencia documental de Ricciardo se detalla abajo. |
 
 **Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El relevo anterior describe el trabajo disponible en la rama compartida. El historial de Git permite consultar relevos anteriores.
+
+## Reconstrucción oficial de las vueltas (4A)
+
+Desde la raíz, con `uv` y acceso a internet, ejecutar `uv run --script backend/pitwall/datos/consolidar_monza_2024.py`. El importador descarga los datos de carrera de OpenF1 (9590), las tablas de Formula 1 y dos documentos FIA. Los CSV publicados se pueden usar sin conexión.
+
+El archivo de vueltas contiene 1 008 pasos por meta y la vuelta 8 incompleta de Tsunoda, con reloj vacío. Conserva los tiempos y sectores originales de OpenF1. Para el reloj deportivo usa la primera vuelta de cada piloto publicada en el *Race History Chart* y las duraciones OpenF1 desde la vuelta 2. Por eso en la primera vuelta la suma de sectores OpenF1 puede diferir de `vuelta_reloj_s`. El acumulado se obtiene sumando las vueltas con aritmética decimal. El tiempo oficial final sólo interviene en la comprobación. [Historial FIA](https://www.fia.com/sites/default/files/2024_16_ita_f1_r0_timing_racehistorychart_v01.pdf) · [Clasificación definitiva, documento 63](https://www.fia.com/sites/default/files/decision-document/2024%20Italian%20Grand%20Prix%20-%20Final%20Race%20Classification%20.pdf)
+
+| Piloto | En boxes (ya incluido en pista) | Diferencia al clasificar | Evidencia |
+|---|---|---|---|
+| Hülkenberg | 10 s en la segunda parada, V32 | 0 s | [Informe de Haas](https://www.haasf1team.com/news/italian-grand-prix-race-recap-6) |
+| Magnussen | — | +10 s. Su brecha pasó de 58.302 a 68.302 s. | Historial FIA V53 y documento 63 |
+| Ricciardo | 5 s en la única parada, V11. Los comisarios registraron la espera y sancionaron el contacto prematuro del mecánico. | +15 s observados. Cruzó a 78.452 s y figura a 93.452 s. El documento 56 impone 10 s adicionales. Quedan 5 s de diferencia respecto de esa decisión por sí sola. | [Decisión 56](https://www.fia.com/sites/default/files/decision-document/2024%20Italian%20Grand%20Prix%20-%20Infringement%20-%20Car%203%20-%20Failing%20to%20serve%20time%20penalty%20correctly.pdf) y documento 63 |
+
+`sancion_en_parada_s` identifica los segundos nominales en la vuelta de entrada. El reloj por vuelta ya incluye el paso por boxes, aunque la parada física transcurra entre dos cruces. `ajuste_resultado_s` se aplica una vez al último cruce acreditado. Para reproducir el resultado histórico de Ricciardo se conserva el ajuste publicado de 15 s como excepción de esa carrera. El motivo administrativo de los 5 s de diferencia queda sin confirmar. Los seis doblados se comparan a 52 vueltas y Tsunoda a su último cruce acreditado, 10:36.669 en V7, con estado NC/DNF.
 
 ## Monza 2024 · una parada frente a dos
 
