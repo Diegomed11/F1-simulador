@@ -94,13 +94,14 @@ export default function Repeticion({
     semilla: number | null;
     iniciando: boolean;
     iniciar: () => void;
-    publicar: (ms: number) => void;
-    panel: ReactNode;
-    reloj: { current: number };
-    limiteOrden: { current: number };
-    aviso?: { titulo: string; reloj_ms: number };
-    foco?: { piloto: string; id: number };
-    abrirEstrategia?: () => void;
+    restaurar: { ms: number; velocidad: number } | null;
+    guardar: (ms: number, piloto: string, velocidad: number) => void;
+    panel: (
+      ms: number,
+      vuelta: number,
+      piloto: string,
+      final: boolean,
+    ) => ReactNode;
   };
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -169,7 +170,9 @@ export default function Repeticion({
     pilotoInicial ?? inscritos[0]?.piloto ?? "LEC",
   );
   const [camara, setCamara] = useState("mapa"),
-    [vel, setVel] = useState(1);
+    [vel, setVel] = useState(
+      directo?.restaurar?.velocidad ?? (directo ? 16 : 1),
+    );
   const [marcha, setMarcha] = useState(false),
     [ms, setMs] = useState(0);
   const tiempo = useRef(0),
@@ -215,36 +218,32 @@ export default function Repeticion({
   };
   const firma = inscritos.map((f) => f.piloto).join("-");
   const sesion = directo ? (directo.semilla ?? -1) : cruces;
-  const publicar = directo?.publicar;
-  const relojDirecto = directo?.reloj,
-    limiteOrden = directo?.limiteOrden;
+  const guardar = useRef(directo?.guardar);
+  guardar.current = directo?.guardar;
   const proyeccion = useRef(new Map<string, PosicionEnPista>());
   useEffect(() => {
     if (pilotoInicial) setPiloto(pilotoInicial);
   }, [pilotoInicial]);
-  const foco = directo?.foco;
-  useEffect(() => {
-    if (!foco) return;
-    setPiloto(foco.piloto);
-    if (tomas && !ligero) setCamara("tv");
-    else {
-      setCamara("mapa");
-      mando.current?.enfocar("Seguir piloto");
-    }
-  }, [foco]);
   const saltar = (t: number) => {
     tiempo.current = t;
     setMs(t);
     dibujar.current();
   };
-  useEffect(() => {
-    tiempo.current = 0;
+  useLayoutEffect(() => {
+    const inicio = Math.min(fin, directo?.restaurar?.ms ?? 0);
+    tiempo.current = inicio;
     proyeccion.current.clear();
-    if (relojDirecto) relojDirecto.current = 0;
-    setMs(0);
-    setMarcha(!!directo && directo.semilla !== null);
-    publicar?.(0);
+    setMs(inicio);
+    setMarcha(!!directo && directo.semilla !== null && !directo.restaurar);
+    dibujar.current();
   }, [sesion]);
+  useEffect(() => {
+    if (!directo) return;
+    const recordar = () => guardar.current?.(tiempo.current, piloto, vel);
+    recordar();
+    window.addEventListener("pagehide", recordar);
+    return () => window.removeEventListener("pagehide", recordar);
+  }, [sesion, piloto, vel, marcha]);
   useEffect(() => {
     if (!marcha) return;
     let anterior = performance.now(),
@@ -256,15 +255,17 @@ export default function Repeticion({
       if (accion.current.marcha) {
         tiempo.current = Math.min(
           fin,
-          limiteOrden?.current ?? Infinity,
           tiempo.current + transcurrido * accion.current.vel,
         );
-        if (relojDirecto) relojDirecto.current = tiempo.current;
         if (tiempo.current === fin) setMarcha(false);
         dibujar.current();
         if (ahora - publicado > 150 || tiempo.current === fin) {
           setMs(tiempo.current);
-          publicar?.(tiempo.current);
+          guardar.current?.(
+            tiempo.current,
+            accion.current.piloto,
+            accion.current.vel,
+          );
           publicado = ahora;
         }
       }
@@ -273,7 +274,7 @@ export default function Repeticion({
     }
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
-  }, [fin, marcha, vel, publicar]);
+  }, [fin, marcha, vel, sesion]);
   useEffect(() => {
     setEstado("Cargando modelos de Blender…");
     setLigero(false);
@@ -517,6 +518,7 @@ export default function Repeticion({
         salidaSucia = true;
       }
       const recuadro =
+        !directo &&
         pistaLista &&
         mapa &&
         aerea.zoom < 1.12 &&
@@ -1146,7 +1148,9 @@ export default function Repeticion({
     const prev = filasPrevias.current,
       siguientes = new Map<string, { x: number; y: number }>();
     const animar =
-      ms > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      ms > 0 &&
+      (!directo || vel === 1) &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (const fila of listaActual.children) {
       const el = fila as HTMLElement,
         codigo = el.dataset.piloto!;
@@ -1193,24 +1197,54 @@ export default function Repeticion({
       className={"repeticion puesto-mando" + (directo ? " transmision" : "")}
       aria-label="Control de carrera en directo"
     >
-      <div className="directo-barra">
-        <div>
-          <span className={"testigo" + (marcha ? " encendido" : "")} />
-          <h2>Carrera en 3D</h2>
-        </div>
-        <span>
-          {ms === 0
-            ? "PARRILLA DE SALIDA"
-            : ms >= fin
-              ? "BANDERA A CUADROS"
+      {directo ? (
+        <div className="estado-simulador">
+          <div className="numero-vuelta">
+            Vuelta <strong>{String(vueltaLider(ms)).padStart(2, "0")}</strong> /
+            53
+          </div>
+          <div className="avance" aria-hidden="true">
+            <i
+              style={{
+                width:
+                  (ms === 0
+                    ? 0
+                    : ms >= fin
+                      ? 100
+                      : ((vueltaLider(ms) - 1) * 100) / 53) + "%",
+              }}
+            />
+          </div>
+          <span className={"estado-reloj" + (marcha ? " en-vivo" : "")}>
+            {ms >= fin
+              ? "Final"
               : marcha
-                ? "EN CARRERA"
-                : "EN PAUSA"}
-        </span>
-        <strong>
-          VUELTA {vueltaLider(ms)} <i>/ 53</i>
-        </strong>
-      </div>
+                ? "En carrera"
+                : ms > 0
+                  ? "En pausa"
+                  : "Parrilla"}
+          </span>
+        </div>
+      ) : (
+        <div className="directo-barra">
+          <div>
+            <span className={"testigo" + (marcha ? " encendido" : "")} />
+            <h2>{directo ? "Monza" : "Carrera en 3D"}</h2>
+          </div>
+          <span>
+            {ms === 0
+              ? "PARRILLA DE SALIDA"
+              : ms >= fin
+                ? "BANDERA A CUADROS"
+                : marcha
+                  ? "EN CARRERA"
+                  : "EN PAUSA"}
+          </span>
+          <strong>
+            VUELTA {vueltaLider(ms)} <i>/ 53</i>
+          </strong>
+        </div>
+      )}
       <div className="directo-grid">
         <div
           className="vista-monza cine"
@@ -1224,7 +1258,9 @@ export default function Repeticion({
               e.currentTarget.focus({ preventScroll: true })
             }
             tabIndex={camara === "mapa" ? 0 : -1}
-            aria-describedby={camara === "mapa" ? "ayuda-aerea" : undefined}
+            aria-describedby={
+              !directo && camara === "mapa" ? "ayuda-aerea" : undefined
+            }
             aria-label="Circuito y monoplazas en movimiento"
           />
           {estado && <span role="status">{estado}</span>}
@@ -1236,33 +1272,13 @@ export default function Repeticion({
               Ortofoto © AGEA 2024 · CC BY 4.0
             </a>
           )}
-          {directo?.aviso &&
-            ms >= directo.aviso.reloj_ms &&
-            ms - directo.aviso.reloj_ms < 11000 && (
-              <div
-                className="aviso-circuito"
-                data-pantalla={!!pantalla}
-                aria-live={pantalla ? "polite" : "off"}
-              >
-                <b>Dirección de Carrera</b> {directo.aviso.titulo}
-                {directo.abrirEstrategia && (
-                  <button
-                    onClick={async () => {
-                      if (pantalla) await alternarPantalla();
-                      requestAnimationFrame(() => directo.abrirEstrategia?.());
-                    }}
-                  >
-                    Estrategia
-                  </button>
-                )}
-              </div>
-            )}
           <div
             ref={inset}
             aria-hidden="true"
             className={
               "inset-salida" +
-              (tomas &&
+              (!directo &&
+              tomas &&
               !ligero &&
               camara === "mapa" &&
               escala < 1.12 &&
@@ -1277,34 +1293,36 @@ export default function Repeticion({
           {camara === "mapa" && !estado && (
             <>
               <div className="herramientas-mapa" aria-label="Explorar Monza">
-                <div className="zonas-mapa">
-                  <button
-                    type="button"
-                    className="interruptor-sectores"
-                    aria-pressed={sectores}
-                    onClick={() => {
-                      setSectores(!sectores);
-                      mando.current?.mostrarSectores(!sectores);
-                    }}
-                  >
-                    <i aria-hidden="true" />
-                    Sectores
-                  </button>
-                  <select
-                    aria-label="Enfocar zona del circuito"
-                    value={lugar}
-                    onChange={(e) =>
-                      mando.current?.enfocar(e.target.value as Destino)
-                    }
-                  >
-                    {!lugar && <option value="">Vista libre</option>}
-                    {destinos.map((d) => (
-                      <option key={d} value={d}>
-                        {d === "Seguir piloto" ? "Seguir a " + piloto : d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {!directo && (
+                  <div className="zonas-mapa">
+                    <button
+                      type="button"
+                      className="interruptor-sectores"
+                      aria-pressed={sectores}
+                      onClick={() => {
+                        setSectores(!sectores);
+                        mando.current?.mostrarSectores(!sectores);
+                      }}
+                    >
+                      <i aria-hidden="true" />
+                      Sectores
+                    </button>
+                    <select
+                      aria-label="Enfocar zona del circuito"
+                      value={lugar}
+                      onChange={(e) =>
+                        mando.current?.enfocar(e.target.value as Destino)
+                      }
+                    >
+                      {!lugar && <option value="">Vista libre</option>}
+                      {destinos.map((d) => (
+                        <option key={d} value={d}>
+                          {d === "Seguir piloto" ? "Seguir a " + piloto : d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div className="botonera-mapa">
                   <button
                     type="button"
@@ -1327,23 +1345,27 @@ export default function Repeticion({
                   >
                     −
                   </button>
-                  <button
-                    type="button"
-                    aria-label="Girar mapa"
-                    title="Girar 15°"
-                    onClick={() => mando.current?.girar(1)}
-                  >
-                    ↻
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Cambiar inclinación"
-                    title="Alternar vista cenital y oblicua"
-                    className="inclinacion"
-                    onClick={() => mando.current?.inclinar()}
-                  >
-                    3D
-                  </button>
+                  {!directo && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Girar mapa"
+                        title="Girar 15°"
+                        onClick={() => mando.current?.girar(1)}
+                      >
+                        ↻
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Cambiar inclinación"
+                        title="Alternar vista cenital y oblicua"
+                        className="inclinacion"
+                        onClick={() => mando.current?.inclinar()}
+                      >
+                        3D
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     aria-label="Ver circuito completo"
@@ -1366,57 +1388,41 @@ export default function Repeticion({
                   </button>
                 </div>
               </div>
-              <details className="ayuda-mapa">
-                <summary aria-label="Cómo explorar el circuito">?</summary>
-                <p id="ayuda-aerea">
-                  Toca un coche para seleccionarlo. Arrastra para mover el mapa.
-                  Acerca con la rueda o dos dedos y gira con el botón derecho o
-                  dos dedos. También puedes usar las flechas, +, − e Inicio.
-                </p>
-              </details>
+              {!directo && (
+                <details className="ayuda-mapa">
+                  <summary aria-label="Cómo explorar el circuito">?</summary>
+                  <p id="ayuda-aerea">
+                    Toca un coche para seleccionarlo. Arrastra para mover el
+                    mapa. Acerca con la rueda o dos dedos y gira con el botón
+                    derecho o dos dedos. También puedes usar las flechas, +, − e
+                    Inicio.
+                  </p>
+                </details>
+              )}
             </>
           )}
           <div className="televisor">
             <strong>{piloto}</strong> {situacion} · <time>{reloj(ms)}</time>
           </div>
-          <div className="superficie-tv">
-            {neutralizada && (
-              <span className="bandera-tv">Bandera amarilla</span>
-            )}
-            {superficie === "seca"
-              ? "Pista seca"
-              : superficie === "humeda"
-                ? "Pista húmeda"
-                : "Pista mojada"}
-          </div>
-        </div>
-        <aside aria-label="Posiciones de los veinte coches" className="torre">
-          {directo && (
-            <div className="telemetria-vivo">
-              <small>VUELTA DEL LÍDER</small>
-              <b>
-                {vueltaLider(ms)} <em>/ 53</em>
-              </b>
-              <small>RITMO · {piloto}</small>
-              <strong>
-                {(() => {
-                  const completados = pasos.slice(0, indice);
-                  const ultimo = completados.findLast((x) => x.sector === 3);
-                  const previo = completados.findLast(
-                    (x) =>
-                      x.sector === 3 && x.vuelta === (ultimo?.vuelta ?? 0) - 1,
-                  );
-                  return ultimo
-                    ? reloj(ultimo.reloj_ms - (previo?.reloj_ms ?? 0))
-                    : "—";
-                })()}
-              </strong>
+          {(neutralizada || !directo) && (
+            <div className="superficie-tv">
+              {neutralizada && (
+                <span className="bandera-tv">Bandera amarilla</span>
+              )}
+              {!directo &&
+                (superficie === "seca"
+                  ? "Pista seca"
+                  : superficie === "humeda"
+                    ? "Pista húmeda"
+                    : "Pista mojada")}
             </div>
           )}
+        </div>
+        <aside aria-label="Posiciones de los veinte coches" className="torre">
           <div className="titulo-torre">
             {ms === 0 ? "Parrilla" : "Posiciones"}
-            {ms === 0 ? (
-              <small>20 COCHES</small>
+            {ms === 0 || directo ? (
+              <small>{ms === 0 ? "20 COCHES" : "AL LÍDER"}</small>
             ) : (
               <button
                 className="modo-torre"
@@ -1478,11 +1484,12 @@ export default function Repeticion({
             ))}
           </ol>
         </aside>
-        {directo?.panel}
+        {directo?.panel(ms, vueltaLider(ms), piloto, ms >= fin)}
       </div>
       <div className="mandos mandos-directo">
         <button
           className="arrancar"
+          data-pausa={marcha}
           disabled={directo?.iniciando || !!estado}
           onClick={() => {
             if (directo && (directo.semilla === null || ms >= fin)) {
@@ -1492,7 +1499,6 @@ export default function Repeticion({
             if (ms >= fin) saltar(0);
             else if (marcha) {
               setMs(tiempo.current);
-              publicar?.(tiempo.current);
             }
             setMarcha(!marcha);
           }}
@@ -1501,51 +1507,93 @@ export default function Repeticion({
             ? "Preparando salida…"
             : marcha
               ? "Pausar"
-              : ms === 0
+              : ms === 0 && (!directo || directo.semilla === null)
                 ? "Iniciar carrera"
                 : ms >= fin
                   ? "Nueva carrera"
                   : "Continuar carrera"}
         </button>
-        <label>
-          {ligero ? "Vista ligera" : "Cámara"}
-          <select
-            aria-label="Cámara"
-            disabled={ligero}
-            value={camara}
-            onChange={(e) => setCamara(e.target.value)}
-          >
-            <option value="mapa">Circuito completo</option>
-            <option value="tv" disabled={!tomas}>
-              Cámara de pista
-            </option>
-            <option value="seguir" disabled={!tomas}>
-              Persecución
-            </option>
-            <option value="lateral" disabled={!tomas}>
-              Lateral del piloto
-            </option>
-            <option value="cabina" disabled={!tomas}>
-              A bordo
-            </option>
-          </select>
-        </label>
-        <label>
-          Seguir a
-          <select
-            aria-label="Seguir a"
-            value={piloto}
-            onChange={(e) => setPiloto(e.target.value)}
-          >
-            {inscritos.map((f) => (
-              <option key={f.piloto}>{f.piloto}</option>
-            ))}
-          </select>
-        </label>
         {directo ? (
-          <small className="ritmo-reloj">1× · Tiempo real</small>
+          <>
+            <div
+              className="velocidad"
+              role="group"
+              aria-label="Velocidad de simulación"
+            >
+              {[1, 16, 64].map((n) => (
+                <button
+                  type="button"
+                  key={n}
+                  aria-pressed={vel === n}
+                  onClick={() => setVel(n)}
+                >
+                  {n}×
+                </button>
+              ))}
+            </div>
+            {!ligero && (
+              <button
+                type="button"
+                className="cambiar-camara"
+                aria-label={
+                  camara === "mapa" ? "Cámara de pista" : "Ver circuito"
+                }
+                disabled={!tomas}
+                onClick={() => setCamara(camara === "mapa" ? "tv" : "mapa")}
+              >
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <rect x="2" y="6" width="13" height="12" rx="2" />
+                  <path d="m15 10 7-4v12l-7-4Z" />
+                </svg>
+                {camara === "mapa" ? "Cámara de pista" : "Ver circuito"}
+              </button>
+            )}
+          </>
         ) : (
           <>
+            <label>
+              {ligero ? "Vista ligera" : "Cámara"}
+              <select
+                aria-label="Cámara"
+                disabled={ligero}
+                value={camara}
+                onChange={(e) => setCamara(e.target.value)}
+              >
+                <option value="mapa">Circuito completo</option>
+                <option value="tv" disabled={!tomas}>
+                  Cámara de pista
+                </option>
+                <option value="seguir" disabled={!tomas}>
+                  Persecución
+                </option>
+                <option value="lateral" disabled={!tomas}>
+                  Lateral del piloto
+                </option>
+                <option value="cabina" disabled={!tomas}>
+                  A bordo
+                </option>
+              </select>
+            </label>
+            <label>
+              Seguir a
+              <select
+                aria-label="Seguir a"
+                value={piloto}
+                onChange={(e) => setPiloto(e.target.value)}
+              >
+                {inscritos.map((f) => (
+                  <option key={f.piloto}>{f.piloto}</option>
+                ))}
+              </select>
+            </label>
             <label>
               Velocidad
               <select

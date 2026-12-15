@@ -72,7 +72,7 @@ test("la torre en meta distingue NC y muestra las brechas del resultado simulado
   }
 });
 
-test("el aviso de choque enfoca al afectado y la cámara muestra la neutralización", async ({
+test("un choque cuenta en Poisson y la cámara muestra la neutralización", async ({
   page,
 }) => {
   const errores: string[] = [];
@@ -88,7 +88,7 @@ test("el aviso de choque enfoca al afectado y la cámara muestra la neutralizaci
     await ruta.fulfill({ response });
   });
   await page.goto("/");
-  await expect(page.locator(".mandos-directo option[value=tv]")).toBeEnabled({
+  await expect(page.locator(".cambiar-camara")).toBeEnabled({
     timeout: 30000,
   });
   await page.clock.install();
@@ -101,59 +101,92 @@ test("el aviso de choque enfoca al afectado y la cámara muestra la neutralizaci
   const golpe = carrera.avisos.find(
     (a: { tipo: string }) => a.tipo === "choque",
   );
-  const ver = page.getByRole("button", {
-    name: "Ver a " + golpe.piloto + " en pista",
-  });
-  await expect(ver).toBeHidden();
-  await page.clock.fastForward(golpe.reloj_ms + 500);
-  await expect(ver).toBeVisible();
-  await ver.click();
-  await expect(page.getByLabel("Seguir a", { exact: true })).toHaveValue(
-    golpe.piloto,
+  await expect(page.locator(".poisson .dato")).toHaveText("0 incidentes");
+  await page.clock.fastForward(Math.ceil(golpe.reloj_ms / 16) + 50);
+  await expect(page.locator(".sucesos")).toContainText(
+    "Choque de " + golpe.piloto,
   );
-  await expect(page.getByLabel("Cámara", { exact: true })).toHaveValue("tv");
+  await expect(page.locator(".poisson .dato")).toHaveText("1 incidente");
+  await expect(page.locator(".markov .dato")).toHaveText("0 averías");
+  await page
+    .getByRole("button", { name: "Seleccionar a " + golpe.piloto })
+    .click();
+  await page.getByRole("button", { name: "Cámara de pista" }).click();
+  await expect(
+    page.getByRole("button", { name: "Ver circuito", exact: true }),
+  ).toBeVisible();
   await expect(page.locator(".bandera-tv")).toHaveText("Bandera amarilla");
   await page.clock.fastForward(1800);
   await expect(page.locator(".televisor")).toContainText(golpe.piloto);
   expect(errores).toEqual([]);
 });
 
-test("sólo la salida sortea la carrera y una orden tras la lluvia mantiene el reloj", async ({
+test("la carrera automática se recupera en pausa sin revelar sucesos futuros", async ({
   page,
 }) => {
-  let inicios = 0;
-  await page.route("**/api/iniciar-monza", async (route) => {
-    inicios++;
-    const response = await route.fetch({
-      postData: { ...route.request().postDataJSON(), semilla: 42 },
-    });
-    await route.fulfill({ response });
-  });
   await page.goto("/");
-  await expect(page.locator(".torre li")).toHaveCount(20);
-  await expect(page.getByLabel("Cámara")).toHaveValue("mapa");
-  const salida = page.getByRole("button", { name: "Iniciar carrera" });
-  await expect(salida).toBeEnabled();
-  expect(inicios).toBe(0);
-  await expect(page.locator(".televisor time")).toHaveText("0:00.000");
-  await expect(page.getByText("Empieza a llover")).toHaveCount(0);
+  const iniciar = page.getByRole("button", { name: "Iniciar carrera" });
+  await expect(iniciar).toBeEnabled({ timeout: 20000 });
+  await expect(page.locator("select,nav,form")).toHaveCount(0);
+  await page.getByRole("button", { name: "Seleccionar a HAM" }).click();
+  await page.getByRole("button", { name: "64×" }).click();
   await page.clock.install();
-  await salida.click();
+  const consulta = page.waitForResponse("**/api/iniciar-monza");
+  await iniciar.click();
+  const respuesta = await consulta;
+  expect(respuesta.request().postDataJSON()).toEqual({ semilla: 14 });
+  const carrera = await respuesta.json();
+  expect(
+    carrera.ambiente.every(
+      (a: { superficie: string }) => a.superficie === "seca",
+    ),
+  ).toBe(true);
   const pausa = page.getByRole("button", { name: "Pausar", exact: true });
-  await expect(pausa).toBeVisible();
-  await page.clock.fastForward(90000);
-  await expect(page.locator(".orden-radio")).toContainText("Empieza a llover");
-  await pausa.click();
-  const t = await page.locator(".televisor time").textContent();
-  await page.getByLabel("Orden de boxes").selectOption("INTERMEDIATE");
-  await page.getByRole("button", { name: "Enviar orden" }).click();
-  await expect(page.locator(".orden-radio")).toContainText(
-    "Orden confirmada para LEC",
+  await pausa.waitFor();
+  await expect(page.locator(".markov")).toContainText("Operativo");
+  await expect(page.locator(".sucesos")).not.toContainText("HAM");
+  await page.clock.fastForward(
+    Math.ceil(carrera.resultado.HAM.pista_ms / 64) + 200,
   );
-  await expect(page.locator(".plan-radio")).toContainText("V2 · Intermedios");
-  await expect(page.locator(".televisor time")).toHaveText(t!);
-  expect(inicios).toBe(1);
+  await pausa.click();
+  await expect(page.locator(".markov .dato")).toHaveText("1 avería");
+  await expect(page.locator(".markov")).toContainText("Retiro por avería");
+  const tiempo = await page.locator(".televisor time").textContent();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Continuar carrera" }),
+  ).toBeEnabled({ timeout: 20000 });
+  await expect(page.locator(".televisor time")).toHaveText(tiempo!);
+  await expect(page.locator(".televisor")).toContainText("HAM");
+  await expect(page.locator(".markov .dato")).toHaveText("1 avería");
+  await expect(page.getByRole("button", { name: "64×" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Continuar carrera" }).click();
+  await page.clock.fastForward(80000);
+  await expect(page.locator(".poisson .dato")).toHaveText("5 incidentes");
+  await expect(page.locator(".sucesos")).toContainText("Ganador");
+  const nueva = page.waitForResponse("**/api/iniciar-monza");
+  await page.getByRole("button", { name: "Nueva carrera" }).click();
+  expect((await nueva).request().postDataJSON()).toEqual({});
+  await expect(pausa).toBeVisible();
+  await expect(page.locator(".numero-vuelta")).toContainText("01");
 });
+
+for (const url of ["/monza", "/monza/estrategias", "/laboratorio"]) {
+  test(
+    "el acceso anterior " + url + " abre solo la carrera",
+    async ({ page }) => {
+      await page.goto(url);
+      await expect(page).toHaveURL(/\/$/);
+      await expect(
+        page.getByRole("button", { name: "Iniciar carrera" }),
+      ).toBeVisible();
+      await expect(page.locator("select, nav, form")).toHaveCount(0);
+    },
+  );
+}
 
 test("la vista móvil sin WebGL conserva el circuito y los veinte coches animados", async ({
   page,
@@ -174,7 +207,12 @@ test("la vista móvil sin WebGL conserva el circuito y los veinte coches animado
   await page.goto("/monza/carrera");
   const salida = page.getByRole("button", { name: "Iniciar carrera" });
   await expect(salida).toBeEnabled();
-  await expect(page.getByLabel("Cámara")).toBeDisabled();
+  await expect(page.locator(".cambiar-camara")).toHaveCount(0);
+  const titulo = await page
+    .getByRole("heading", { name: /Monza/ })
+    .boundingBox();
+  const panel = await page.locator(".puesto-mando").boundingBox();
+  expect(titulo!.y + titulo!.height).toBeLessThanOrEqual(panel!.y);
   const bitmap = () =>
     page
       .locator(".cine canvas:not([aria-hidden])")

@@ -11,7 +11,7 @@ try {
     viewport: { width: 1380, height: 920 },
     deviceScaleFactor: 1,
   });
-  await pagina.goto(new URL("/monza", origen).href);
+  await pagina.goto(new URL("/archivo/monza", origen).href);
   const visor = pagina.locator(".atlas-monza");
   await visor.locator("canvas:not([aria-hidden])").waitFor();
   await visor.locator("[role=status]").waitFor({ state: "hidden" });

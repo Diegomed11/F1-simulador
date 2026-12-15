@@ -19,8 +19,7 @@ test("Monza conserva los parciales reales y recalcula las dos estrategias", asyn
   expect(contiene(tramos[2], ruta("Ruta_Pits").slice(0,3))).toBeTruthy();
   expect(contiene(tramos[0], ruta("Ruta_Pits").slice(-3))).toBeTruthy();
   expect((await request.post("/api/monza", {data:{una:15, primera:38, segunda:16}})).status()).toBe(422);
-  await page.goto("/");
-  await page.getByRole("link", { name: "Circuito" }).click();
+  await page.goto("/archivo/monza");
   await expect(page.getByText("-7.305 s")).toBeVisible();
   await expect(page.locator(".vista-monza canvas").or(page.getByText(/requiere WebGL/))).toBeVisible();
   await expect(page.getByRole("cell", {name:"27.361", exact:true})).toBeVisible();

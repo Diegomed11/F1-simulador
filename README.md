@@ -1,27 +1,82 @@
-# PitWall · Simulador de estrategia de Fórmula 1
+# PitWall · Simulador de carrera de Fórmula 1
 
-Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed11). La meta es dirigir a un piloto o equipo en una simulación del GP de Italia 2024 y medir cómo cambian sus posibilidades de ganar o mejorar su puesto real al decidir cuándo parar y qué compuesto montar.
+Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed11). En Monza, 20 coches disputan 53 vueltas en seco. La pregunta para clase es **¿cómo cambia una carrera cuando el azar determina los incidentes en pista y las averías de cada coche?**
+
+[Abrir simulador local](http://127.0.0.1:3000/) · [Video de 15 segundos](assets/vistas/monza-en-directo.mp4) · [Captura de la carrera](assets/vistas/directo-monza.png) · [Cambiar de PC](#cómo-cambiar-de-pc-sin-perder-el-punto-de-trabajo)
 
 ## Relevo vigente entre PCs
 
 | Dato | Estado al 15 de diciembre de 2026 |
 |---|---|
-| Etapa | Hitos 1–6 implementados. La carrera, Estrategias y Circuito muestran únicamente la maqueta de Blender en la vista aérea. La cámara de pista conserva el terreno fotográfico. El motor y los datos de carrera se mantienen. |
-| Abrir la entrega | [Dirigir el GP](http://127.0.0.1:3000/) · [Maqueta en carrera](assets/vistas/directo-monza.png) · [Acercamiento a boxes](assets/vistas/boxes-aereos.png) · [Comparador](http://127.0.0.1:3000/monza/estrategias) · [Informe académico](ejemplos/entrega_monza/informe.md) · [Tomas de Blender](assets/vistas/monza-blender.mp4) · [Escena animada editable](assets/blender/carrera_monza.blend). |
-| Vista y controles | Rueda o pinza para acercar hasta 80×, arrastre para desplazar y botón derecho para orbitar. El menú permite ir a una curva, al puente o a boxes, y seguir a un piloto. La clasificación queda a la izquierda y Dirección de Carrera a la derecha. |
-| Archivos del bloque | [Maqueta y vista inicial](web/app/monza/maqueta.ts) · [Encuadre y controles](web/app/monza/explorar-monza.ts) · [Carrera](web/app/monza/repeticion.tsx) · [Circuito](web/app/monza/circuito.tsx) · [Alternativa 2D](web/app/monza/mapa-ligero.ts) · [Exportación](web/scripts/extraer-maqueta.mts). |
-| Pruebas del 15 de diciembre | Desde la raíz pasaron las 41 pruebas de <code>.\.venv\Scripts\python.exe -m unittest discover -s backend/tests</code>, la compilación <code>npm.cmd --prefix web run build</code> y las 22 pruebas de <code>npm.cmd --prefix web run test:e2e</code>. Se comprobó la maqueta en escritorio y móvil, la carga lenta, la pérdida de WebGL y la transición a las cámaras de pista. |
-| Primer paso en la otra PC | Sincronizar main con los pasos de «Cómo cambiar de PC». Seguir «Arrancar el muro de boxes» y abrir la portada en una pestaña nueva. Comparar **Todo Monza** con la [captura](assets/vistas/parque-monza.png), acercar a **Recta y boxes** y volver al circuito completo. Los modelos y las vistas previas ya están en el repositorio. |
-| Pendientes | La vista aérea está terminada, sin bloqueos. El [vídeo web del 4 de diciembre](assets/vistas/monza-en-directo.mp4) conserva la vista anterior. Si se actualiza la presentación, repetir la grabación con el guion de «Reproducir los vídeos». Para consultar Estrategias durante una carrera, abrir otra pestaña. Recargar o salir de la carrera borra el progreso en directo. |
-| Verificaciones anteriores | Las corridas largas, las mediciones de rendimiento y las verificaciones de Blender de las filas siguientes corresponden al 4 de diciembre, antes del cambio de vista. |
-| Prueba de carrera | Semilla 42 con Leclerc. La lluvia llega al abrir la V2 a los 88.179 s. En una ejecución a velocidad real se dio la orden de intermedios en esa vuelta y el muro mantuvo los veinte coches hasta la bandera a cuadros tras 77 min 07 s de reloj de pared. En el ejemplo reproducible de la API, ordenar a los 89.179 s conserva los cruces previos y mejora el tiempo simulado de Leclerc de 4 581.098 a 4 553.764 s. |
-| Carrera seca a 1× | Semilla 14, Ferrari. Sainz siguió en pista en V15 y montó duros en V21. Ganó 2.828 s respecto a su estrategia de partida y terminó P4, su puesto real de 2024. Leclerc terminó P3. Se registraron el choque de Tsunoda en V9 y el abandono de Hamilton por fallo de la unidad de potencia a los 19:05.578. El navegador llegó a meta tras 76 min 13 s de reloj de pared, sin errores de consola. |
-| Comprobación adicional | En una tercera ejecución a 1×, semilla 15, el aviso de Pérez y el de Verstappen enfocaron al coche implicado. La lluvia llegó a los 8:45.382, Leclerc recibió la orden de intermedios y la cámara siguió el fallo de motor de Russell. La ejecución se cerró en V38 al publicar la entrega. |
-| Pruebas y recursos | Pasaron 41 pruebas de Python y 21 de Playwright. Cubren sectores y abandono, órdenes en marcha, arranque mientras se descargan los modelos, zoom táctil, clasificación en meta y continuidad al perder WebGL. Se regeneraron los seis archivos de la entrega académica y coincidieron con las referencias. Blender abre la carrera de 109 239 fotogramas a 24 fps con seis cámaras, veinte coches, diez boxes y 24 imágenes empaquetadas. |
-| Rendimiento y clon limpio | En Chromium, 1180 × 820 y 100 fotogramas en marcha, la RTX 3060 registró 16.7 ms de mediana y percentil 90 tanto en la vista completa como en persecución. Con SwiftShader, el mapa registró 16.7/33.4 ms y la persecución 50.0/66.7 ms (mediana/percentil 90). Un clon independiente de GitHub instaló las dependencias, pasó las 41 pruebas del motor y compiló la web en producción. |
-| Límites de validación | Nueve averías observadas frente a 5.267 esperadas en las rondas 16–24. En los 14 alcances próximos reservados se observaron cuatro inversiones frente a 7.59 esperadas. La probabilidad de un escenario variable, la pérdida de ritmo en mojado y la duración del servicio son supuestos. La ortofoto y las trayectorias son de 2024. Las alturas, los coches y el mobiliario son aproximaciones visuales. |
+| Entrega | Una pantalla con la maqueta de Blender, las posiciones, el avance, Poisson, Markov y los sucesos de la carrera. Pista seca fija y paradas automáticas para los veinte coches. |
+| Primer paso en la otra PC | Sincronizar `main` siguiendo «Cómo cambiar de PC». Seguir «Arrancar el simulador» y abrir la portada en una ventana privada nueva para ensayar la semilla 14. Seleccionar HAM y pulsar **Iniciar carrera** a 16×. |
+| Continuidad | Se guardan semilla, reloj, piloto y velocidad en el almacenamiento local del navegador. Al volver se reconstruye la misma carrera en pausa. El código y la documentación viajan por GitHub. El avance de una carrera solo se conserva en ese navegador y dirección, si se permite guardar datos. |
+| Motor | [Sorteos](backend/pitwall/simulacion.py) · [Incidentes, fiabilidad y conducción automática](backend/pitwall/competicion.py) · [API en seco](backend/pitwall/directo.py). |
+| Interfaz | [Panel y guardado](web/app/monza/directo.tsx) · [Reloj, clasificación y visor](web/app/monza/repeticion.tsx) · [Estilos](web/app/monza/simulador.css) · [Grabación](web/scripts/filmar-monza.mts). |
+| Verificación | Pasaron 42 pruebas de Python, la compilación de producción y las 25 pruebas de Playwright. Ver [comandos de prueba](#verificar-la-conexión-de-extremo-a-extremo). Se verificaron los dos tipos de retiro, la recuperación tras recargar, la meta, una segunda salida y la vista móvil sin WebGL. Se regeneraron la captura y el video. |
+| Pendiente | Ensayar en el proyector del aula con la resolución de la otra PC. Sin bloqueos conocidos. Las comparaciones de estrategias, el clima variable y el laboratorio quedan como material histórico fuera de la pantalla de carrera. |
 
-**Para retomar en una sesión nueva**, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». El historial de Git permite consultar relevos anteriores.
+Para retomar con Codex, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». Los relevos anteriores están en el historial de Git.
+
+## Guion para la demostración
+
+1. Selecciona **HAM** en la clasificación y pulsa **Iniciar carrera**. La primera salida usa la semilla 14. La simulación calcula los sucesos y la pantalla los revela cuando el reloj llega a cada uno.
+2. **Poisson** responde cuántos incidentes ocurren por vuelta del líder. Cada vuelta se sortea un conteo independiente con λ = 0.08 para toda la pista. En 53 vueltas se esperan 53 × 0.08 = **4.24 incidentes de media**. Cada incidente tiene un 25 % de probabilidad de ser grave. Ambos parámetros son supuestos de la demostración. A los 43 segundos de presentación a 16×, en V9, choca Tsunoda. La vuelta se neutraliza y su retiro se atribuye al choque.
+3. **Markov** describe la fiabilidad de cada coche. Al iniciar una vuelta, un coche operativo sigue operativo con probabilidad 1 − p o se retira por avería con probabilidad p. El retiro es absorbente. En ese orden de estados, la matriz es `[[1 − p, p], [0, 1]]`. El riesgo por vuelta es propio de cada coche y se [estimó con las primeras 15 rondas de 2024](#motor-y-fiabilidad). Para HAM es aproximadamente 0.097 %. A los 72 segundos de presentación, en V14, falla su unidad de potencia. En el panel se ve una avería y un incidente.
+4. En meta, esta carrera suma **cuatro incidentes leves, un choque grave y una avería**. Los cinco incidentes observados son una realización del modelo. La media de 4.24 corresponde a muchas carreras. **Nueva carrera** genera otra semilla. Para repetir el ejemplo desde cero sin alterar el avance guardado, usa un perfil de navegador sin partida previa.
+
+![Simulador de Monza con los sucesos de Poisson y Markov](assets/vistas/directo-monza.png)
+
+## Arrancar el simulador
+
+Entorno comprobado en Windows con Python 3.14, Node.js 24 y npm 11. Desde la raíz del clon, instalar las dependencias la primera vez en esa PC. Si ya existe `.venv`, comenzar en el segundo comando para instalar las dependencias del motor y del grafo RDF.
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm.cmd --prefix web ci
+```
+
+Abrir dos terminales en la raíz del repositorio y mantener ambas en marcha. En la primera, iniciar el motor HTTP.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.pitwall.api:app --host 127.0.0.1 --port 8000
+```
+
+En la segunda, iniciar la interfaz.
+
+```powershell
+npm.cmd --prefix web run dev -- --hostname 127.0.0.1 --port 3000
+```
+
+Abre [Monza](http://127.0.0.1:3000/). Puedes pausar, reanudar, elegir 1×, 16× o 64× y cambiar entre la maqueta y la cámara de pista. Toca un coche o elige su fila para ver su estado y riesgo. Usa la rueda o una pinza para acercarte y arrastra para mover el mapa. El botón de centrar recupera el circuito completo.
+
+La portada consulta `GET /api/coches-monza` y llama a `POST /api/iniciar-monza` con la semilla inicial o guardada. Para una carrera nueva envía un objeto vacío. Python devuelve los cruces, incidentes y averías. El reloj del navegador sincroniza las posiciones y los contadores.
+
+La [documentación interactiva de FastAPI](http://127.0.0.1:8000/docs) muestra los esquemas y permite enviar peticiones. El navegador llama a Next.js en su propio origen. Next.js reenvía la petición a Python. Si se cambia el puerto del motor, definir `PITWALL_API_URL` en la terminal de Next.js antes de iniciarlo.
+
+### Verificar la conexión de extremo a extremo
+
+Desde la raíz, con las dependencias instaladas, ejecutar:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+cd web
+npx.cmd playwright install chromium
+npm.cmd run build
+npm.cmd run test:e2e
+```
+
+Las pruebas de integración arrancan sus propios servidores de producción en los puertos 8103 y 3103 y los cierran al terminar. Comparan todos los campos del JSON de referencia tanto por HTTP directo como a través del navegador. Con las dos paradas iguales comprueban que todas las repeticiones empatan.
+
+## Archivo de los hitos anteriores
+
+Esta sección conserva los experimentos y su validación para consulta académica. Las hipótesis de lluvia, los controles manuales y Monte Carlo pertenecen a esos experimentos. Los enlaces antiguos de la web conducen ahora al simulador en seco.
+
+[Laboratorio de la vuelta 18](http://127.0.0.1:3000/archivo/laboratorio) · [Comparador](http://127.0.0.1:3000/archivo/monza/estrategias) · [Circuito y tandas](http://127.0.0.1:3000/archivo/monza) · [Informe anterior](ejemplos/entrega_monza/informe.md)
+
+<details>
+<summary>Consultar experimentos, modelos, validación y recursos de Blender</summary>
 
 ## Reconstrucción oficial de las vueltas (4A)
 
@@ -39,7 +94,7 @@ El archivo de vueltas contiene 1 008 pasos por meta y la vuelta 8 incompleta de 
 
 ## Ritmo individual en seco (4B)
 
-El [predictor](backend/pitwall/ritmo_seco.py) estima los segundos de S1, S2 y S3 para un piloto, compuesto, edad al comienzo de la vuelta y número de vuelta. Con NumPy instalado en el entorno de «Arrancar el muro de boxes», ejecutar desde la raíz:
+El [predictor](backend/pitwall/ritmo_seco.py) estima los segundos de S1, S2 y S3 para un piloto, compuesto, edad al comienzo de la vuelta y número de vuelta. Con NumPy instalado en el entorno de «Arrancar el simulador», ejecutar desde la raíz:
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.pitwall.ritmo_seco VER HARD 12 35 --semilla 42
@@ -63,7 +118,7 @@ Los errores medios absolutos por sector son 0.096, 0.164 y 0.161 s. Verstappen r
 
 ## Monza 2024 · una parada frente a dos
 
-En el muro, abrir [Monza 2024](http://127.0.0.1:3000/monza). El formulario compara 53 vueltas sobre seco y permite cambiar la vuelta de cada parada. El selector muestra tiempos de cada sector, compuesto y tiempo total de la vuelta para los dos pilotos y los dos planes.
+Abrir [Monza 2024](http://127.0.0.1:3000/archivo/monza). El formulario compara 53 vueltas sobre seco y permite cambiar la vuelta de cada parada. El selector muestra tiempos de cada sector, compuesto y tiempo total de la vuelta para los dos pilotos y los dos planes.
 
 | Piloto | Tandas observadas | Vueltas de entrada | Tiempo en carril |
 |---|---|---|---|
@@ -80,35 +135,7 @@ El medio era el C4 y el duro el C3. En la vuelta 30, Leclerc registró 27.361 / 
 
 **Geometría.** La línea de carrera procede de las posiciones de Leclerc en la vuelta 30. Se interpolaron la meta y los parciales con los tiempos de esa vuelta, se cerró la pequeña discontinuidad de muestreo y se escaló la polilínea en planta a 5 793 m. La ruta de pits sigue su parada de las vueltas 15–16 con los extremos ajustados a la trazada. La altura, el ancho, los pianos y los garajes son esquemáticos. El GLB incluye `Ruta_S1`, `Ruta_S2`, `Ruta_S3` y `Ruta_Pits` con coordenadas ordenadas en `extras.puntos_gltf`, además de `Entrada_Pits`, `Servicio_Pits` y `Salida_Pits`. En Monza la salida está en el sector 1. [Posiciones de OpenF1](https://openf1.org/docs/#location) · [Ficha del circuito](https://www.formula1.com/en/racing/2024/italy).
 
-## Arrancar el muro de boxes
-
-Entorno comprobado en Windows con Python 3.14, Node.js 24 y npm 11. Desde la raíz del clon, instalar las dependencias la primera vez en esa PC. Si ya existe `.venv`, comenzar en el segundo comando para instalar las dependencias del motor y del grafo RDF.
-
-```powershell
-py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
-npm.cmd --prefix web ci
-```
-
-Abrir dos terminales en la raíz del repositorio y mantener ambas en marcha. En la primera, iniciar el motor HTTP.
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn backend.pitwall.api:app --host 127.0.0.1 --port 8000
-```
-
-En la segunda, iniciar la interfaz.
-
-```powershell
-npm.cmd --prefix web run dev -- --hostname 127.0.0.1 --port 3000
-```
-
-La portada muestra las vueltas y las posiciones a la izquierda, el circuito en el centro y Dirección de Carrera a la derecha. Antes de la salida se puede explorar todo Monza y consultar el puesto de salida, el resultado y las tandas reales del piloto elegido. Al pulsar **Iniciar carrera** los veinte participantes salen a velocidad real. Los avisos de lluvia, choque, neutralización o avería llegan a su hora. Se puede enfocar al afectado y transmitir una orden para la próxima entrada disponible. En pantalla completa y en móvil el aviso aparece junto a la pista. En meta, el puesto simulado se compara con el resultado de 2024. [Abrir Monza en directo](http://127.0.0.1:3000/)
-
-La rueda acerca al puntero y el botón izquierdo desplaza la vista. El derecho gira e inclina la cámara. En una pantalla táctil se arrastra con un dedo y se hace pinza o se gira con dos. Los botones del visor también permiten acercar, pasar de vista cenital a oblicua y abrir pantalla completa. Con el foco en la pista se pueden usar las flechas, `+`, `−`, los corchetes y la tecla Inicio. Tocar un coche o su fila lo selecciona. **Seguir a** centra el mapa en él y **Ver circuito completo** recupera la vista general.
-
-La actividad de la vuelta 18 conserva sus decisiones y el avance por turnos en el laboratorio. **Comparar paradas** evalúa ambas opciones antes de decidir. La pestaña conserva esa actividad al recargar. [Abrir el laboratorio](http://127.0.0.1:3000/laboratorio)
-
-La [documentación interactiva de FastAPI](http://127.0.0.1:8000/docs) muestra los esquemas y permite enviar peticiones. El navegador llama a Next.js en su propio origen. Next.js reenvía la petición a Python. Si se cambia el puerto del motor, definir `PITWALL_API_URL` en la terminal de Next.js antes de iniciarlo.
+### API del laboratorio original
 
 | Petición HTTP | Respuesta |
 |---|---|
@@ -118,20 +145,6 @@ La [documentación interactiva de FastAPI](http://127.0.0.1:8000/docs) muestra l
 | `POST /api/comparaciones` | Recibe `carrera`, `parada_a`, `parada_b`, `repeticiones` y `semilla_mc`. Devuelve tiempos medios, diferencia A − B, intervalo para la media, conteos y proporciones. |
 
 Repetir una petición de avance con el mismo cuerpo reproduce la misma vuelta. Para avanzar otra, enviar la `carrera` que devolvió el paso anterior.
-
-### Verificar la conexión de extremo a extremo
-
-Desde la raíz, con las dependencias instaladas, ejecutar:
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
-cd web
-npx.cmd playwright install chromium
-npm.cmd run build
-npm.cmd run test:e2e
-```
-
-Las pruebas de integración arrancan sus propios servidores de producción en los puertos 8103 y 3103 y los cierran al terminar. Comparan todos los campos del JSON de referencia tanto por HTTP directo como a través del navegador. Con las dos paradas iguales comprueban que todas las repeticiones empatan.
 
 ## Ejecutar y probar
 
@@ -183,12 +196,6 @@ Son valores de un circuito ficticio elegidos para que se aprecie el efecto de de
 | Incidentes | Por defecto, Poisson con λ = 0.15 incidentes/vuelta. Cada incidente es grave con probabilidad 0.25. Un leve suma 1.2 s. Uno o más graves neutralizan esa vuelta y suman 12 s una sola vez. |
 | Paradas | Tránsito de 18 s en carrera normal y 10 s bajo neutralización, más servicio triangular con mínimo 2.0, moda 2.6 y máximo 4.5 s. La reducción representa la menor pérdida relativa al parar. |
 | Reproducción | NumPy deriva cinco secuencias de la semilla: pista, conteo de incidentes, gravedad, ritmo y servicio. Una parada adicional no cambia el entorno ni el ritmo sorteado de las vueltas restantes. |
-
-## Qué se demostrará en clase
-
-Elegir un piloto de Monza 2024 y comenzar desde su cajón real. En modo equipo se dirigen los dos coches, con órdenes por separado y un box compartido. Antes de cada decisión, el muro mostrará compuesto, edad del juego, estado de pista, orden y distancias a los rivales. El usuario podrá seguir, entrar al final de la vuelta o comparar alternativas desde ese instante. El caso de los medios y duros en seco servirá como punto de partida. En la demostración principal se repetirá la carrera en seco con riesgo de avería por coche y se distinguirán puestos ganados por estrategia y por retiros ajenos. La lluvia y el secado quedarán como escenario complementario.
-
-**Pregunta experimental.** Para el piloto elegido, ¿con qué frecuencia una estrategia mejora su puesto respecto de la política de referencia bajo las mismas condiciones? ¿Con qué frecuencia gana o supera su puesto oficial de 2024? La primera comparación mide el efecto de la decisión dentro del modelo. La segunda sitúa el resultado frente a una carrera histórica concreta.
 
 ## Modelo de carrera propuesto para Monza
 
@@ -313,20 +320,18 @@ El historial del muro distingue las inversiones entre cruces en pista, las que c
 | 4B · Ritmo | Predicción y residuos conjuntos de tres sectores con compuesto, edad, piloto y constructor. | [Errores por tanda reservada](ejemplos/ritmo_monza_2024/errores.csv) |
 | 4C · Parrilla y tráfico | Reloj por cruces, trenes, pits, doblajes y cierre de carrera. | [Control con estrategias reales](ejemplos/entrega_monza/control_trafico.csv) |
 | 4D · Fiabilidad y entornos | Markov por coche, incidentes Poisson por vuelta del líder y cambios de superficie. | [Validación posterior a la calibración](backend/pitwall/datos/fiabilidad_2024/validacion_r16_24.csv) |
-| 4E · Estrategia | Órdenes por piloto o equipo, box compartido, selección del punto de decisión y comparación de puestos. | [Muro del GP](http://127.0.0.1:3000/monza/carrera) |
+| 4E · Estrategia | Órdenes por piloto o equipo, box compartido, selección del punto de decisión y comparación de puestos. | [Comparador del GP](http://127.0.0.1:3000/archivo/monza/estrategias) |
 | 4F · Reproducción | Circuito fotográfico 3D con zoom y órbita, 20 coches animados, cámaras de pista y parada con mecánicos. En Blender se puede editar la carrera completa. | [Parque](assets/blender/parque_monza.blend) · [Circuito](assets/blender/monza_2024.blend) · [Coche](assets/blender/monoplaza.blend) · [Carrera](assets/blender/carrera_monza.blend) |
 | 5 · Explicación | RDFLib consulta el juego, la superficie y las opciones compatibles. El muro muestra brecha y costes disponibles al decidir. | [Grafo de una decisión en húmedo](ejemplos/entrega_monza/decision_variable.ttl) |
 | 6 · Entrega académica | Demostraciones seca y variable, semillas, distribución de puestos, errores y limitaciones. | [Informe reproducible](ejemplos/entrega_monza/informe.md) |
 
-### Reproducir y dirigir Monza
+### Reproducción histórica y comparaciones
 
-El histórico de 4A y el control seco de 4C.1 se consultan mediante la API y los CSV. En la carrera en directo todos arrancan sobre seco. Al dar la salida se elige al azar entre dos escenarios equiprobables del experimento, seco permanente o superficie cambiante. En el segundo se usa la matriz de transiciones de superficie. El reparto equiprobable es una decisión de diseño. Cada coche recibe su propio riesgo y un sorteo de avería antes del primer sector de cada vuelta. El componente mencionado en el aviso se sortea a partir de las nueve averías previas de F1DB, agrupadas para toda la parrilla. Los incidentes siguen un Poisson por vuelta del líder (λ = 0.08), con probabilidad 0.25 de gravedad. Un choque grave identifica al afectado, neutraliza la vuelta y lo retira en su próxima apertura de vuelta si continúa en pista. La bandera cierra la carrera de cada coche en su siguiente cruce de meta.
-
-El navegador consulta la parrilla con `GET /api/coches-monza`. **Iniciar carrera** llama a `POST /api/iniciar-monza` con `piloto`, `ambito` y una semilla opcional. Dirección de Carrera comunica los eventos cuando llegan a su instante. Una orden de **Enviar orden** llama a `POST /api/orden-monza` con la misma semilla, el historial aceptado, el coche, el reloj en milisegundos y el compuesto o `SEGUIR`. Se puede indicar una vuelta o usar la próxima entrada disponible. El inicio de S3 cierra la entrada de esa vuelta. La última orden para un coche y una vuelta prevalece. Cambiar una parada programada de V15 a V20 implica transmitir **Seguir en pista** para V15 y después la orden para V20. La simulación conserva los sorteos y los sectores ya recorridos. Los rivales recalculan sus decisiones y los compañeros comparten box.
+La API conserva las órdenes del experimento por piloto o equipo mediante `POST /api/orden-monza`. La portada gestiona automáticamente los veinte coches. En una carrera en seco, el componente de una avería se sortea a partir de las nueve averías previas de F1DB. Un choque grave neutraliza la vuelta y retira al afectado en su próxima apertura de vuelta si continúa en pista. La bandera cierra la carrera de cada coche en su siguiente cruce de meta.
 
 Los tiempos de sector combinan ritmo 4B y un vector de residuos de la misma vuelta de entrenamiento. El servicio simulado dura entre 2.0 y 3.6 s. El tránsito de referencia se obtiene del carril histórico y en neutralización se descuentan 8 s de pérdida relativa. Los coches del equipo comparten el box y pagan la espera que corresponda. Los rivales comparan el coste hasta meta con la superficie observable, la edad del neumático, el tráfico de reincorporación y la disponibilidad prevista de su box. En seco, el modelo procura usar dos compuestos. Los tiempos reales de sanción se conservan en la reproducción histórica y el control. En carrera contrafactual, la posición se ordena por vueltas completas y tiempo de cruce. Un retirado puede clasificar desde 47 vueltas si el ganador completa 53. [Reglamento deportivo FIA 2024, art. 62](https://api.fia.com/sites/default/files/fia_2024_formula_1_sporting_regulations_-_issue_7_-_2024-07-31.pdf#page=70)
 
-Desde el muro se puede reproducir A, elegir una vuelta observable y cambiar las órdenes futuras en B. El motor conserva los cruces ya emitidos y los sectores en curso. Ambas políticas reciben los mismos sorteos por par. La comparación cuenta victorias, mejoras frente a 2024, resultados por coche y suma de puestos en modo equipo. El objetivo seleccionado determina cuál de los dos planes tuvo mejor frecuencia en la muestra. En la API se usan `POST /api/gran-premio`, `POST /api/estrategias-monza` y `POST /api/decision-monza`. Los JSON de ejemplo incluyen los parámetros aceptados por el comparador. [Seco](ejemplos/entrega_monza/seco.json) · [Variable](ejemplos/entrega_monza/variable.json)
+Desde el comparador archivado se puede reproducir A, elegir una vuelta observable y cambiar las órdenes futuras en B. El motor conserva los cruces ya emitidos y los sectores en curso. Ambas políticas reciben los mismos sorteos por par. La comparación cuenta victorias, mejoras frente a 2024, resultados por coche y suma de puestos en modo equipo. El objetivo seleccionado determina cuál de los dos planes tuvo mejor frecuencia en la muestra. En la API se usan `POST /api/gran-premio`, `POST /api/estrategias-monza` y `POST /api/decision-monza`. Los JSON de ejemplo incluyen los parámetros aceptados por el comparador. [Seco](ejemplos/entrega_monza/seco.json) · [Variable](ejemplos/entrega_monza/variable.json)
 
 ### Escena de Blender y modelos para la web
 
@@ -338,7 +343,7 @@ El reloj deportivo gobierna el movimiento. Los coches frenan y aceleran dentro d
 
 La maqueta aérea se construye en [arte_monza.py](assets/blender/arte_monza.py) y se distribuye como [GLB independiente](web/public/models/maqueta_monza.glb). Sus seis piezas incluyen el terraplén recortado, la pista, los árboles, las sombras, los accesos y los edificios. Una [proyección cenital de la maqueta](web/public/models/maqueta.webp) de 211 kB permite dar la salida antes de que termine la descarga. Sin WebGL, Canvas 2D usa esa misma proyección con las coordenadas de los veinte coches, el zoom y el reloj de carrera. Al cargar el modelo 3D se conserva el encuadre seleccionado. La cámara de televisión recorre puestos fijos de los tres sectores y cambia al box del equipo durante el servicio. El circuito dispone de una exportación ligera para renderizado por software. [Circuito GLB](web/public/models/monza_2024.glb) · [Circuito ligero](web/public/models/monza_ligera.glb) · [Parque GLB](web/public/models/parque_monza.glb) · [Coche GLB](web/public/models/monoplaza.glb)
 
-**Regenerar las fuentes.** La escena animada hornea el plan A de Sainz, semilla 2024, a 24 fps. Los archivos distribuidos se pueden abrir directamente. Los siguientes comandos los reconstruyen desde la raíz con el entorno de Python de «Arrancar el muro de boxes», Node 24 y Blender 5.3.
+**Regenerar las fuentes.** La escena animada hornea el plan A de Sainz, semilla 2024, a 24 fps. Los archivos distribuidos se pueden abrir directamente. Los siguientes comandos los reconstruyen desde la raíz con el entorno de Python de «Arrancar el simulador», Node 24 y Blender 5.3.
 
 ~~~powershell
 npm.cmd --prefix web ci
@@ -359,7 +364,7 @@ blender -b --factory-startup --python-exit-code 1 -P assets/blender/hornear_arbo
 uv run --script assets/blender/materiales_monza.py --cache $materiales --parte atlas
 ~~~
 
-**Reproducir los vídeos.** El vídeo web usa la interfaz real con semilla 42. El guion controla el tiempo entre fotogramas para montar la salida, la lluvia y el cambio a intermedios. La película nativa usa cinco tomas de la carrera horneada. Con el muro arrancado, Chromium de Playwright y FFmpeg instalados, ejecutar desde la raíz. Usar una carpeta nueva para los fotogramas de cada versión de la escena.
+**Reproducir los vídeos.** El vídeo web usa la primera carrera con semilla 14 a 16×. El guion acorta los tramos entre la salida, el choque, la avería y la meta. La película nativa usa cinco tomas de la carrera horneada. Con el simulador arrancado, Chromium de Playwright y FFmpeg instalados, ejecutar desde la raíz. Usar una carpeta nueva para los fotogramas de cada versión de la escena.
 
 ~~~powershell
 node web/scripts/filmar-monza.mts http://127.0.0.1:3000 assets/vistas
@@ -368,9 +373,11 @@ blender -b assets/blender/carrera_monza.blend --python-exit-code 1 -P assets/ble
 ffmpeg -framerate 24 -i "$cuadros/%05d.png" -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart -y assets/vistas/monza-blender.mp4
 ~~~
 
-[Panorámica con la carrera en marcha](assets/vistas/parque-monza.png) · [Cámara de persecución](assets/vistas/salida-monza.png) · [Muro durante la lluvia](assets/vistas/directo-monza.png)
+[Panorámica con la carrera en marcha](assets/vistas/parque-monza.png) · [Cámara de persecución](assets/vistas/salida-monza.png) · [Carrera en seco](assets/vistas/directo-monza.png)
 
 Las demostraciones se ejecutan con los datos incluidos en el clon. Para repetir el contraste de fiabilidad con las nueve rondas reservadas, ejecutar `uv run --script backend/pitwall/datos/fiabilidad_f1db.py --validar`. El importador conserva la misma revisión de F1DB para ajuste y reserva.
+
+</details>
 
 ## Cómo cambiar de PC sin perder el punto de trabajo
 
@@ -393,7 +400,7 @@ git pull --ff-only origin main
 git log -1 --oneline
 ```
 
-El `pull` corresponde a una copia limpia en `main`. Si el primer comando muestra cambios locales o una rama diferente, inspeccionarlos primero. Si ambas PCs avanzaron por separado, conservar los cambios de ambas y resolver la divergencia antes de continuar. Leer el relevo vigente y abrir el archivo indicado en «Primer paso concreto».
+El `pull` corresponde a una copia limpia en `main`. Si el primer comando muestra cambios locales o una rama diferente, inspeccionarlos primero. Si ambas PCs avanzaron por separado, conservar los cambios de ambas y resolver la divergencia antes de continuar. Leer el relevo vigente y seguir «Primer paso en la otra PC».
 
 **Al terminar cada bloque de trabajo**, incluso si un hito quedó a medias:
 

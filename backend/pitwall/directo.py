@@ -1,4 +1,4 @@
-"""Órdenes de un muro en vivo, con el mismo sorteo y el historial ya observado."""
+"""Carrera automática en seco y operaciones del experimento de órdenes por piloto."""
 
 from functools import lru_cache
 from itertools import groupby
@@ -13,6 +13,8 @@ from .api_monza import Entrada
 from .competicion import Plan, base, correr, rivales
 from .parrilla import cargar
 
+TASA_INCIDENTES = 0.08
+
 router = APIRouter(prefix="/api")
 Goma = Literal["HARD", "MEDIUM", "SOFT", "INTERMEDIATE", "SEGUIR"]
 Instante = Annotated[int, Field(strict=True, ge=0, le=24 * 3600000)]
@@ -21,7 +23,7 @@ Vuelta = Annotated[int, Field(strict=True, ge=1, le=52)]
 
 class Inicio(Entrada):
     piloto: str = "LEC"
-    ambito: Literal["piloto", "equipo"] = "piloto"
+    ambito: Literal["automatico", "piloto", "equipo"] = "automatico"
     semilla: Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)] | None = None
 
 
@@ -33,6 +35,7 @@ class Orden(Entrada):
 
 
 class Cambio(Inicio):
+    ambito: Literal["piloto", "equipo"] = "piloto"
     semilla: Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]
     anteriores: list[Orden] = Field(max_length=150)
     reloj_ms: Instante
@@ -78,19 +81,13 @@ def coches():
 
 @lru_cache(maxsize=5)
 def simular(p, ambito, semilla, ordenes):
-    # Dos escenarios equiprobables del experimento. El selector no consume el azar de incidentes ni de fiabilidad.
-    clima = (
-        "seco"
-        if random.Random(f"{semilla}-meteorologia").random() < 0.5
-        else "cambiante"
-    )
     return correr(
         p,
         ambito,
         Plan(((15, "HARD"),), False),
         semilla,
-        clima,
-        0.08,
+        "seco",
+        TASA_INCIDENTES,
         ordenes_directo=ordenes,
     )
 
@@ -107,37 +104,18 @@ def publicar(c, semilla, ordenes):
             dict(reloj_ms=t, tipo=tipo, titulo=titulo, detalle=detalle, piloto=piloto)
         )
 
-    anterior = "seca"
     neutral = False
     for a in c["ambiente"]:
         n = a["vuelta"]
         if n not in aperturas:
             break
         t = aperturas[n]
-        actual = a["superficie"]
-        if anterior != actual:
-            titulo = {
-                "seca": "La pista se ha secado",
-                "humeda": "Empieza a llover"
-                if anterior == "seca"
-                else "La pista empieza a secarse",
-                "mojada": "Pista mojada",
-            }[actual]
-            anotar(
-                t,
-                "clima",
-                titulo,
-                "Valora montar intermedios."
-                if actual != "seca"
-                else "Vuelve a valorar los compuestos de seco.",
-            )
-        anterior = actual
         if a["graves"]:
             anotar(
                 t,
                 "neutralizacion",
                 "Carrera neutralizada",
-                "Baja el ritmo y cambia el coste de parar.",
+                "Los coches reducen el ritmo durante la vuelta.",
             )
         elif neutral:
             anotar(t, "verde", "Bandera verde", "Se reanudan los adelantamientos.")
@@ -146,7 +124,7 @@ def publicar(c, semilla, ordenes):
             anotar(
                 t,
                 "incidente",
-                "Incidente en pista",
+                "Incidente leve" if a["leves"] == 1 else f"{a['leves']} incidentes leves",
                 f"Incidentes leves en esta vuelta: {a['leves']}. Hay pérdida de ritmo.",
             )
     for e in c["incidentes_graves"]:
@@ -233,6 +211,7 @@ def publicar(c, semilla, ordenes):
             )
     return dict(
         semilla=semilla,
+        tasa_incidentes=TASA_INCIDENTES,
         inscritos=c["inscritos"],
         cruces=c["cruces"],
         ambiente=c["ambiente"],

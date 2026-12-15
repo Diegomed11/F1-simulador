@@ -3,83 +3,195 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pedir } from "../pitwall";
 import Repeticion from "./repeticion";
-import { equiposCortos } from "./rotulos-coche";
-import { cruceActual, type Cruce, type Inscrito } from "./trayectorias";
+import type { Cruce, Inscrito } from "./trayectorias";
 import "./monza.css";
+import "./simulador.css";
 
-type Coche = Inscrito & {
-  inicial: string;
-  salida: number[];
-  historico?: {
-    puesto: number | null;
-    paradas: number[];
-    tandas: { compuesto: string; vueltas: number }[];
-  };
-};
-type Aviso = {
-  reloj_ms: number;
-  tipo: string;
-  titulo: string;
-  detalle: string;
-  piloto?: string | null;
-};
-type Orden = {
-  piloto: string;
-  compuesto: string;
-  vuelta: number;
-  reloj_ms: number;
-};
-type Resultado = {
-  pista_ms: number;
-  puesto: number | null;
-  puesto_real: number | null;
-  causa_retiro: string | null;
-};
+type Coche = Inscrito & { inicial: string; salida: number[]; riesgo: number };
 type Carrera = {
   semilla: number;
+  tasa_incidentes: number;
   cruces: Cruce[];
-  ambiente: { vuelta: number; superficie: string }[];
-  avisos: Aviso[];
-  ordenes: Orden[];
-  seleccion: string[];
-  resultado: Record<string, Resultado>;
+  ambiente: {
+    vuelta: number;
+    superficie: string;
+    leves: number;
+    graves: number;
+  }[];
+  avisos: { reloj_ms: number; tipo: string; titulo: string; piloto?: string }[];
+  resultado: Record<
+    string,
+    {
+      pista_ms: number;
+      puesto: number | null;
+      causa_retiro: string | null;
+    }
+  >;
 };
-const gomas = {
-  HARD: "Duros",
-  MEDIUM: "Medios",
-  SOFT: "Blandos",
-  INTERMEDIATE: "Intermedios",
-  SEGUIR: "Seguir en pista",
+
+const clave = "pitwall.monza.seco.v1";
+const demostracion = 14;
+type Progreso = {
+  semilla: number;
+  ms: number;
+  piloto: string;
+  velocidad: number;
 };
-const minuto = (ms: number) =>
-  Math.floor(ms / 60000) +
-  ":" +
-  String(Math.floor(ms / 1000) % 60).padStart(2, "0");
-const posicion = (p: number | null) => (p ? "P" + p : "NC");
+
+function recuperar(): Progreso | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(clave) ?? "null");
+    if (
+      Number.isInteger(p?.semilla) &&
+      p.semilla >= 0 &&
+      p.semilla < 2 ** 32 &&
+      Number.isFinite(p.ms) &&
+      p.ms >= 0 &&
+      typeof p.piloto === "string" &&
+      [1, 16, 64].includes(p.velocidad)
+    )
+      return p;
+  } catch {
+    /* El almacenamiento puede estar desactivado. */
+  }
+  return null;
+}
+
+function Modelos({
+  carrera,
+  piloto,
+  ms,
+  vuelta,
+  final,
+}: {
+  carrera: Carrera | null;
+  piloto: Coche;
+  ms: number;
+  vuelta: number;
+  final: boolean;
+}) {
+  // Solo se publican los eventos que el reloj ya alcanzó.
+  const vistas = carrera?.ambiente.slice(0, vuelta) ?? [];
+  const leves = vistas.reduce((n, a) => n + a.leves, 0);
+  const graves = vistas.reduce((n, a) => n + a.graves, 0);
+  const avisos = carrera?.avisos.filter((a) => a.reloj_ms <= ms) ?? [];
+  const averias = avisos.filter((a) => a.tipo === "averia").length;
+  const resultado = carrera?.resultado[piloto.piloto];
+  const causa =
+    resultado && resultado.pista_ms <= ms ? resultado.causa_retiro : null;
+  const tasa = carrera?.tasa_incidentes;
+  const riesgo = (piloto.riesgo * 100).toFixed(3);
+  const ganador =
+    final && carrera
+      ? Object.keys(carrera.resultado).find(
+          (p) => carrera.resultado[p].puesto === 1,
+        )
+      : null;
+  const eventos = avisos
+    .filter((a) => ["incidente", "choque", "averia"].includes(a.tipo))
+    .reverse();
+  return (
+    <aside className="modelos" aria-label="Procesos de la simulación">
+      <div className="proceso poisson">
+        <h2>
+          <span aria-hidden="true">λ</span> Poisson
+        </h2>
+        <div className="dato">
+          <b>{leves + graves}</b>{" "}
+          {leves + graves === 1 ? "incidente" : "incidentes"}
+        </div>
+        <p>
+          {tasa == null ? (
+            "Se sortean los incidentes de cada vuelta."
+          ) : (
+            <>
+              λ = {tasa} por vuelta del líder
+              <br />
+              Media en 53 vueltas · {(53 * tasa).toFixed(2)}
+            </>
+          )}
+        </p>
+        <div className="desglose">
+          <span>
+            Leves <b>{leves}</b>
+          </span>
+          <span>
+            Graves <b>{graves}</b>
+          </span>
+        </div>
+      </div>
+      <div className="proceso markov">
+        <h2>
+          <span aria-hidden="true">→</span> Markov
+        </h2>
+        <div className="dato">
+          <b>{averias}</b> {averias === 1 ? "avería" : "averías"}
+        </div>
+        <p>
+          <strong>{piloto.piloto}</strong> ·{" "}
+          {causa === "accidente"
+            ? "Retiro por choque"
+            : causa === "averia_mecanica"
+              ? "Retiro por avería"
+              : resultado && resultado.pista_ms <= ms
+                ? "En meta"
+                : "Operativo"}
+        </p>
+        <p>Riesgo de avería por vuelta · {riesgo} %</p>
+        <div className="transicion">
+          Operativo <span>→</span> Retirado
+        </div>
+      </div>
+      <div className="sucesos" aria-live="polite">
+        <h2>{ganador ? "Ganador · " + ganador : "Eventos de carrera"}</h2>
+        {!eventos.length ? (
+          <p>
+            {carrera
+              ? "Sin incidentes ni averías."
+              : "Aquí aparecerán los incidentes y las averías al iniciar la carrera."}
+          </p>
+        ) : (
+          <ol>
+            {eventos.map((e) => (
+              <li key={e.reloj_ms + e.titulo} data-tipo={e.tipo}>
+                <time>
+                  {Math.floor(e.reloj_ms / 60000)}:
+                  {String(Math.floor(e.reloj_ms / 1000) % 60).padStart(2, "0")}
+                </time>
+                <span>
+                  <small>{e.tipo === "averia" ? "Markov" : "Poisson"}</small>
+                  {e.titulo}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </aside>
+  );
+}
 
 export default function Directo() {
-  const [parrilla, setParrilla] = useState<Coche[]>([]),
-    [carrera, setCarrera] = useState<Carrera | null>(null);
-  const [piloto, setPiloto] = useState("LEC"),
-    [ambito, setAmbito] = useState("piloto"),
-    [coche, setCoche] = useState("LEC");
-  const [goma, setGoma] = useState("HARD"),
-    [vuelta, setVuelta] = useState("");
-  const [tiempo, setTiempo] = useState(0),
-    [ocupado, setOcupado] = useState(false),
-    [fallo, setFallo] = useState(""),
-    [intento, setIntento] = useState(0);
+  const [parrilla, setParrilla] = useState<Coche[]>([]);
+  const [carrera, setCarrera] = useState<Carrera | null>(null);
+  const [guardado, setGuardado] = useState<Progreso | null>(null);
+  const [fallo, setFallo] = useState("");
+  const [intento, setIntento] = useState(0);
+  const [ocupado, setOcupado] = useState(false);
   const enviando = useRef(false);
-  const compuestoRadio = useRef<HTMLSelectElement>(null);
-  const [foco, setFoco] = useState<{ piloto: string; id: number }>();
-  const reloj = useRef(0),
-    limiteOrden = useRef(Infinity);
   useEffect(() => {
     let aqui = true;
+    const p = recuperar();
     setFallo("");
-    pedir<Coche[]>("coches-monza")
-      .then((x) => {
-        if (aqui) setParrilla(x);
+    Promise.all([
+      pedir<Coche[]>("coches-monza"),
+      p ? pedir<Carrera>("iniciar-monza", { semilla: p.semilla }) : null,
+    ])
+      .then(([coches, previa]) => {
+        if (!aqui) return;
+        setGuardado(p);
+        setCarrera(previa);
+        setParrilla(coches);
       })
       .catch((e) => {
         if (aqui) setFallo(e.message);
@@ -88,6 +200,7 @@ export default function Directo() {
       aqui = false;
     };
   }, [intento]);
+
   const salida = useMemo<Cruce[]>(
     () =>
       parrilla.map((p) => ({
@@ -103,14 +216,6 @@ export default function Directo() {
       })),
     [parrilla],
   );
-  const seleccionado = parrilla.find((p) => p.piloto === piloto);
-  const mensajes = useMemo(
-    () => carrera?.avisos.filter((x) => x.reloj_ms <= tiempo).reverse() ?? [],
-    [carrera, tiempo],
-  );
-  const ultimo = mensajes[0],
-    final = carrera?.resultado[coche],
-    terminado = final && tiempo >= final.pista_ms;
   const impactos = useMemo(
     () =>
       carrera?.avisos.flatMap((a) =>
@@ -120,353 +225,57 @@ export default function Directo() {
       ),
     [carrera],
   );
-  const finCarrera = carrera && tiempo >= carrera.cruces.at(-1)!.reloj_ms;
-  const plan = carrera?.ordenes.filter((o) => o.piloto === coche).at(-1);
-  const pasosRadio = useMemo(
-    () => carrera?.cruces.filter((c) => c.piloto === coche) ?? [],
-    [carrera, coche],
-  );
-  const cruceRadio = pasosRadio[cruceActual(pasosRadio, tiempo + 0.001) - 1];
-  async function enviar(inicio: boolean) {
+
+  async function iniciar() {
     if (enviando.current) return;
     enviando.current = true;
     setOcupado(true);
     setFallo("");
     try {
-      if (inicio) {
-        const nueva = await pedir<Carrera>("iniciar-monza", { piloto, ambito });
-        setCoche(piloto);
-        setVuelta("");
-        setFoco(undefined);
-        setTiempo(0);
-        setCarrera(nueva);
-      } else if (carrera) {
-        const instante = Math.floor(reloj.current);
-        // Sólo una entrada cuyo sector 3 aún no empezó puede cambiar. Hasta allí los dos futuros coinciden.
-        limiteOrden.current =
-          carrera.cruces.find(
-            (x) =>
-              x.piloto === coche &&
-              x.sector === 2 &&
-              x.reloj_ms > instante &&
-              (!vuelta || x.vuelta === Number(vuelta)),
-          )?.reloj_ms ?? Infinity;
-        const nueva = await pedir<Carrera>("orden-monza", {
-          piloto,
-          ambito,
-          semilla: carrera.semilla,
-          anteriores: carrera.ordenes,
-          reloj_ms: instante,
-          coche,
-          compuesto: goma,
-          vuelta: vuelta ? Number(vuelta) : null,
-        });
-        setCarrera(nueva);
-        setVuelta("");
-      }
+      const nueva = await pedir<Carrera>(
+        "iniciar-monza",
+        carrera ? {} : { semilla: demostracion },
+      );
+      setGuardado(null);
+      setCarrera(nueva);
     } catch (e) {
       setFallo(
-        e instanceof Error ? e.message : "No se pudo contactar con el muro.",
+        e instanceof Error ? e.message : "No se pudo iniciar la carrera.",
       );
     } finally {
-      limiteOrden.current = Infinity;
       enviando.current = false;
       setOcupado(false);
     }
   }
-  const panel = (
-    <aside className="direccion-carrera" aria-label="Dirección de Carrera">
-      <h2>
-        <i aria-hidden="true" />
-        Dirección de Carrera
-      </h2>
-      <div
-        className="orden-radio"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        data-tipo={ultimo?.tipo ?? "parrilla"}
-      >
-        <small>
-          {ultimo
-            ? "RADIO · " + minuto(ultimo.reloj_ms)
-            : carrera
-              ? "BANDERA VERDE"
-              : "ANTES DE LA SALIDA"}
-        </small>
-        <b key={(ultimo?.reloj_ms ?? "salida") + "-" + (ultimo?.titulo ?? "")}>
-          {ultimo?.titulo ??
-            (carrera ? "Carrera en marcha" : "Parrilla formada")}
-        </b>
-        <p>
-          {ultimo?.detalle ??
-            (carrera
-              ? "La salida está en curso."
-              : "Elige a quién dirigir y da la salida.")}
-        </p>
-        {ultimo?.piloto &&
-          ["choque", "averia", "retiro"].includes(ultimo.tipo) &&
-          tiempo - ultimo.reloj_ms < 11000 && (
-            <button
-              className="seguir-aviso"
-              onClick={() =>
-                setFoco({ piloto: ultimo.piloto!, id: Date.now() })
-              }
-            >
-              Ver a {ultimo.piloto} en pista
-            </button>
-          )}
-      </div>
-      {!carrera || finCarrera ? (
-        <div className="opciones-muro">
-          <label>
-            Dirigir
-            <select
-              aria-label="Dirigir"
-              value={ambito}
-              onChange={(e) => setAmbito(e.target.value)}
-            >
-              <option value="piloto">Un piloto</option>
-              <option value="equipo">Un equipo</option>
-            </select>
-          </label>
-          <label>
-            {ambito === "equipo" ? "Equipo" : "Piloto"}
-            <select
-              aria-label={ambito === "equipo" ? "Equipo" : "Piloto"}
-              value={piloto}
-              onChange={(e) => {
-                setPiloto(e.target.value);
-                setCoche(e.target.value);
-              }}
-            >
-              {parrilla
-                .filter(
-                  (p, i, a) =>
-                    ambito !== "equipo" ||
-                    p.piloto === piloto ||
-                    (p.equipo !== seleccionado?.equipo &&
-                      a.findIndex((q) => q.equipo === p.equipo) === i),
-                )
-                .map((p) => (
-                  <option key={p.piloto} value={p.piloto}>
-                    {ambito === "piloto" ? p.piloto + " · " : ""}
-                    {equiposCortos[p.equipo] ?? p.equipo}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <p className="plan-radio">
-            Plan de salida <b>V15 · Duros</b>
-          </p>
-          {!carrera && seleccionado?.historico && (
-            <section
-              className="historico-monza"
-              aria-label="Referencia histórica del piloto"
-            >
-              <h3>
-                Monza 2024 <span>{seleccionado.piloto}</span>
-              </h3>
-              <dl>
-                <div>
-                  <dt>Parrilla</dt>
-                  <dd>P{seleccionado.cajon}</dd>
-                </div>
-                <div>
-                  <dt>Resultado real</dt>
-                  <dd>{posicion(seleccionado.historico.puesto)}</dd>
-                </div>
-              </dl>
-              <div className="banda-tandas" aria-hidden="true">
-                {seleccionado.historico.tandas.map((t, i) => (
-                  <i
-                    key={i}
-                    data-goma={t.compuesto}
-                    style={{ flexGrow: t.vueltas }}
-                  />
-                ))}
-              </div>
-              <ol className="tandas-reales" aria-label="Tandas reales">
-                {seleccionado.historico.tandas.map((t, i) => (
-                  <li key={i}>
-                    <i data-goma={t.compuesto} />
-                    {gomas[t.compuesto as keyof typeof gomas]}{" "}
-                    <b>{t.vueltas} v</b>
-                  </li>
-                ))}
-              </ol>
-              <p className="plan-radio">
-                Paradas reales{" "}
-                <b>
-                  {seleccionado.historico.paradas
-                    .map((n) => "V" + n)
-                    .join(" · ") || "Sin parada"}
-                </b>
-              </p>
-            </section>
-          )}
-        </div>
-      ) : (
-        <form
-          className="opciones-muro"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void enviar(false);
-          }}
-        >
-          <h3>Estrategia</h3>
-          {cruceRadio && (
-            <div className="goma-en-radio">
-              <span>
-                Último paso de {coche} · V{cruceRadio.vuelta} S
-                {cruceRadio.sector}
-              </span>
-              <strong>
-                <i data-goma={cruceRadio.compuesto} aria-hidden="true" />
-                {gomas[cruceRadio.compuesto as keyof typeof gomas]}
-              </strong>
-              <span>
-                {cruceRadio.edad ?? 0} vueltas de uso al iniciar V
-                {cruceRadio.vuelta}
-              </span>
-            </div>
-          )}
-          <label>
-            Coche a dirigir
-            <select value={coche} onChange={(e) => setCoche(e.target.value)}>
-              {carrera.seleccion.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </label>
-          {!terminado && (
-            <>
-              <label>
-                Orden de boxes
-                <select
-                  ref={compuestoRadio}
-                  aria-label="Orden de boxes"
-                  value={goma}
-                  onChange={(e) => setGoma(e.target.value)}
-                >
-                  {Object.entries(gomas).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Vuelta de entrada
-                <input
-                  type="number"
-                  min={1}
-                  max={52}
-                  step={1}
-                  placeholder="Próxima disponible"
-                  value={vuelta}
-                  onChange={(e) => setVuelta(e.target.value)}
-                />
-              </label>
-              <button className="transmitir" disabled={ocupado}>
-                {ocupado ? "Transmitiendo…" : "Enviar orden"}
-              </button>
-              <p className="plan-radio">
-                {plan ? "Última orden" : "Plan de salida"}{" "}
-                <b>
-                  {plan
-                    ? "V" +
-                      plan.vuelta +
-                      " · " +
-                      gomas[plan.compuesto as keyof typeof gomas]
-                    : "V15 · Duros"}
-                </b>
-              </p>
-            </>
-          )}
-        </form>
-      )}
-      {terminado && !finCarrera && (
-        <p className="resultado-radio">
-          <b>
-            {coche} · {final.causa_retiro ? "Abandono" : "Meta"}
-          </b>
-          <br />
-          {posicion(final.puesto_real)} en Monza 2024
-        </p>
-      )}
-      {finCarrera && (
-        <div className="historial-radio">
-          <h3>Resultado de tu carrera</h3>
-          <ol>
-            {carrera.seleccion.map((p) => {
-              const r = carrera.resultado[p];
-              return (
-                <li key={p}>
-                  <strong>{p}</strong>
-                  <span>
-                    {posicion(r.puesto)} · Monza 2024 {posicion(r.puesto_real)}
-                    {r.puesto === 1
-                      ? " · Victoria"
-                      : r.puesto &&
-                          (r.puesto_real === null || r.puesto < r.puesto_real)
-                        ? " · Mejora de puesto"
-                        : ""}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      )}
-      {fallo && (
-        <p role="alert" className="error-radio">
-          {fallo}
-        </p>
-      )}
-      {carrera && (
-        <div className="historial-radio">
-          <h3>
-            Mensajes <small>{mensajes.length}</small>
-          </h3>
-          <ol>
-            {mensajes.map((m, i) => (
-              <li key={m.reloj_ms + "-" + i}>
-                <time>{minuto(m.reloj_ms)}</time>
-                <span>{m.titulo}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-    </aside>
-  );
   return (
-    <div className="sala-monza">
+    <div className="sala-monza simulador">
       <header className="cabecera">
         <div className="cab-interior">
-          <a href="/" className="marca">
+          <div className="marca">
             <i />
             <b>PitWall</b>
-          </a>
-          <nav aria-label="Navegación principal">
-            <a href="/" aria-current="page">
-              Carrera
-            </a>
-            <a href="/monza/estrategias">Estrategias</a>
-            <a href="/monza">Circuito</a>
-            <a href="/laboratorio">Laboratorio</a>
-          </nav>
+          </div>
+          <h1>
+            <i className="bandera-italia" aria-label="Italia" /> Monza{" "}
+            <span>2024</span>
+          </h1>
+          <div className="sesion">
+            Simulación de carrera{" "}
+            <span>Semilla {carrera?.semilla ?? demostracion}</span>
+          </div>
         </div>
       </header>
       <main className="monza gran-premio">
-        <div className="cab-gp">
-          <p className="circuito">AUTODROMO NAZIONALE MONZA</p>
-          <h1>
-            Gran Premio de Italia <span>2024</span>
-            <i className="bandera-italia" aria-label="Italia" />
-          </h1>
-        </div>
+        {fallo && (
+          <p role="alert">
+            {fallo}{" "}
+            {!parrilla.length && (
+              <button onClick={() => setIntento((i) => i + 1)}>
+                Reintentar
+              </button>
+            )}
+          </p>
+        )}
         {parrilla.length ? (
           <Repeticion
             inscritos={parrilla}
@@ -474,42 +283,48 @@ export default function Directo() {
             ambiente={carrera?.ambiente}
             incidencias={carrera?.resultado}
             impactos={impactos}
-            pilotoInicial={piloto}
+            pilotoInicial={
+              parrilla.find((p) => p.piloto === guardado?.piloto)?.piloto ??
+              "LEC"
+            }
             directo={{
               semilla: carrera?.semilla ?? null,
-              iniciar: () => void enviar(true),
-              iniciando: ocupado && !carrera,
-              publicar: setTiempo,
-              reloj,
-              limiteOrden,
-              panel,
-              foco,
-              aviso: ultimo?.tipo === "orden" ? undefined : ultimo,
-              abrirEstrategia:
-                carrera && !terminado
-                  ? () => {
-                      compuestoRadio.current?.focus({ preventScroll: true });
-                      compuestoRadio.current?.scrollIntoView({
-                        block: "center",
-                        behavior: "instant",
-                      });
-                    }
-                  : undefined,
+              iniciar,
+              iniciando: ocupado,
+              restaurar: guardado,
+              guardar: (ms, piloto, velocidad) => {
+                if (!carrera) return;
+                try {
+                  localStorage.setItem(
+                    clave,
+                    JSON.stringify({
+                      semilla: carrera.semilla,
+                      ms,
+                      piloto,
+                      velocidad,
+                    }),
+                  );
+                } catch {
+                  /* La carrera puede continuar sin almacenamiento. */
+                }
+              },
+              panel: (ms, vuelta, piloto, final) => (
+                <Modelos
+                  carrera={carrera}
+                  ms={ms}
+                  vuelta={vuelta}
+                  final={final}
+                  piloto={parrilla.find((p) => p.piloto === piloto)!}
+                />
+              ),
             }}
           />
         ) : (
-          <div className="cargando-monza entrada-parque" role="status">
-            {fallo ? (
-              <>
-                <p>{fallo}</p>
-                <button onClick={() => setIntento((i) => i + 1)}>
-                  Volver a cargar la parrilla
-                </button>
-              </>
-            ) : (
-              <b>Preparando la parrilla de Monza…</b>
-            )}
-          </div>
+          !fallo && (
+            <div className="cargando-monza entrada-parque" role="status">
+              <b>Preparando Monza…</b>
+            </div>
+          )
         )}
       </main>
     </div>

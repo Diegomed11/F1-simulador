@@ -111,7 +111,8 @@ class Escenario:
 
 
 def generar_escenario(config: Configuracion, pista: Pista, longitud: int,
-                      semilla: int | np.random.SeedSequence) -> Escenario:
+                      semilla: int | np.random.SeedSequence, *,
+                      pista_fija: bool = False) -> Escenario:
     if isinstance(semilla, np.random.SeedSequence):
         raiz = semilla
     elif type(semilla) is int and semilla >= 0:
@@ -124,8 +125,9 @@ def generar_escenario(config: Configuracion, pista: Pista, longitud: int,
         cantidad = int(incidentes.poisson(config.tasa_incidentes))
         graves = int(gravedad.binomial(cantidad, PROB_GRAVE))
         ruido = tuple(float(x) for x in ritmo.uniform(-0.35, 0.35, len(SECTORES_BASE_S)))
-        fila = config.matriz[PISTAS.index(pista)]
-        pista = PISTAS[clima.choice(len(PISTAS), p=fila)]
+        if not pista_fija:
+            fila = config.matriz[PISTAS.index(pista)]
+            pista = PISTAS[clima.choice(len(PISTAS), p=fila)]
         muestras.append(MuestraVuelta(cantidad - graves, graves, ruido, pista))
     servicios = tuple(round(float(s), 3) for s in pits.triangular(2.0, 2.6, 4.5, longitud))
     return Escenario(tuple(muestras), servicios)

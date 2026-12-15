@@ -6,19 +6,21 @@ test("la vista aérea usa la maqueta de Blender y conserva el encuadre al cargar
   const recursos: string[] = [];
   page.on("request", (r) => recursos.push(new URL(r.url()).pathname));
   const glb = page.waitForResponse("**/models/maqueta_monza.glb");
-  await page.goto("/monza");
+  await page.goto("/archivo/monza");
   const modelo = await glb;
   expect(modelo.ok()).toBeTruthy();
   const bytes = await modelo.body();
-  const datos = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+  const datos = JSON.parse(
+    bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)),
+  );
   const piezas = datos.nodes.filter(
     (n: { extras?: { solo_panorama?: boolean } }) => n.extras?.solo_panorama,
   );
   expect(piezas).toHaveLength(6);
   await expect(page.locator(".atlas-monza .cartografia")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Todo Monza" })).toHaveAttribute(
-    "aria-pressed", "true",
-  );
+  await expect(
+    page.getByRole("button", { name: "Todo Monza" }),
+  ).toHaveAttribute("aria-pressed", "true");
   expect(recursos.some((r) => r.startsWith("/models/parque"))).toBe(false);
 });
 
@@ -40,22 +42,16 @@ test("una descarga lenta de los modelos permite dar la salida y acercar el mapa"
     const salir = page.getByRole("button", { name: "Iniciar carrera" });
     await expect(salir).toBeEnabled({ timeout: 20000 });
     await salir.click();
-    await page
-      .getByLabel("Enfocar zona del circuito")
-      .selectOption("Recta y boxes");
+    await page.getByRole("button", { name: "Acercar mapa" }).click();
     const zoom = page.getByLabel("Aumento del mapa");
     await expect(zoom).not.toHaveText("1×");
     await expect(page.locator(".televisor time")).not.toHaveText("0:00.000");
-    await expect(
-      page.locator(".mandos-directo option[value=tv]"),
-    ).toBeDisabled();
+    await expect(page.locator(".cambiar-camara")).toBeDisabled();
     liberar();
-    await expect(page.locator(".mandos-directo option[value=tv]")).toBeEnabled({
+    await expect(page.locator(".cambiar-camara")).toBeEnabled({
       timeout: 30000,
     });
-    await expect(page.getByLabel("Enfocar zona del circuito")).toHaveValue(
-      "Recta y boxes",
-    );
+    await expect(zoom).toHaveText("1.6×");
     await expect(page.locator(".torre li")).toHaveCount(20);
     await expect(page.locator(".cine .credito-mapa")).toHaveCount(0);
   } finally {
@@ -67,11 +63,10 @@ test("la cámara se puede explorar antes de salir y durante la carrera", async (
   page,
 }) => {
   await page.goto("/");
-  const zona = page.getByLabel("Enfocar zona del circuito"),
-    aumento = page.getByLabel("Aumento del mapa");
+  const aumento = page.getByLabel("Aumento del mapa");
   const panel = page.locator(".cine .exploracion"),
     reloj = page.locator(".televisor time");
-  await expect(zona).toHaveValue("Todo Monza", { timeout: 25000 });
+  await expect(aumento).toBeVisible({ timeout: 25000 });
   await expect(aumento).toHaveText("1×");
   const rect = await panel.boundingBox();
   const x = rect!.x + rect!.width * 0.55,
@@ -88,21 +83,12 @@ test("la cámara se puede explorar antes de salir y durante la carrera", async (
   await panel.focus();
   await page.keyboard.press("Home");
   await expect(aumento).toHaveText("1×");
-  await zona.selectOption("Ascari");
-  await expect(aumento).toHaveText("6×");
-  await expect(zona).toHaveValue("Ascari");
+  await page.getByRole("button", { name: "Acercar mapa" }).click();
+  await expect(aumento).toHaveText("1.6×");
   await page.setViewportSize({ width: 1100, height: 790 });
-  await expect(aumento).toHaveText("6×");
-  await page.getByRole("button", { name: "Girar mapa", exact: true }).click();
-  await expect(zona).toHaveValue("");
-  const guias = page.getByRole("button", { name: "Sectores", exact: true });
-  await guias.click();
-  await expect(guias).toHaveAttribute("aria-pressed", "false");
+  await expect(aumento).toHaveText("1.6×");
   await expect(reloj).toHaveText("0:00.000");
   await page.getByRole("button", { name: "Iniciar carrera" }).click();
-  await zona.selectOption("Seguir piloto");
-  await expect(aumento).toHaveText("9×");
-  // La partida se sortea en Python al dar la salida. El reloj arranca cuando llega esa carrera.
   await expect(
     page.getByRole("button", { name: "Pausar", exact: true }),
   ).toBeVisible({ timeout: 30000 });
@@ -121,9 +107,10 @@ test("la pantalla completa conserva el encuadre al volver al muro", async ({
   page,
 }) => {
   await page.goto("/monza/carrera");
-  const zona = page.getByLabel("Enfocar zona del circuito");
-  await zona.selectOption("Lesmo", { timeout: 25000 });
-  await expect(page.getByLabel("Aumento del mapa")).toHaveText("6×");
+  await page
+    .getByRole("button", { name: "Acercar mapa" })
+    .click({ timeout: 25000 });
+  await expect(page.getByLabel("Aumento del mapa")).toHaveText("1.6×");
   await page
     .getByRole("button", { name: "Pantalla completa", exact: true })
     .click();
@@ -140,17 +127,14 @@ test("la pantalla completa conserva el encuadre al volver al muro", async ({
   await expect
     .poll(() => page.evaluate(() => document.fullscreenElement === null))
     .toBe(true);
-  await expect(zona).toHaveValue("Lesmo");
-  await expect(page.getByLabel("Aumento del mapa")).toHaveText("6×");
+  await expect(page.getByLabel("Aumento del mapa")).toHaveText("1.6×");
 });
 
-test("perder WebGL en carrera conserva el reloj y las órdenes en el mapa ligero", async ({
+test("perder WebGL en carrera conserva el reloj y la clasificación en el mapa ligero", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(
-    page.getByRole("region", { name: "Referencia histórica del piloto" }),
-  ).toContainText("38 v");
+  await expect(page.locator(".cambiar-camara")).toBeEnabled({ timeout: 30000 });
   await page.getByRole("button", { name: "Iniciar carrera" }).click();
   await page.getByRole("button", { name: "Pausar", exact: true }).waitFor();
   await expect(page.locator(".televisor time")).not.toHaveText("0:00.000");
@@ -166,17 +150,15 @@ test("perder WebGL en carrera conserva el reloj y las órdenes en el mapa ligero
       return true;
     });
   test.skip(!cambio, "El navegador ya abrió directamente la vista sin WebGL.");
-  await expect(page.getByLabel("Cámara", { exact: true })).toBeDisabled();
+  await expect(page.locator(".cambiar-camara")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Acercar mapa" }),
   ).toBeVisible();
   await expect(page.locator(".televisor time")).not.toHaveText(salida);
-  await page.getByLabel("Enfocar zona del circuito").selectOption("Rettifilo");
-  await expect(page.getByLabel("Aumento del mapa")).toHaveText("6×");
-  await page.getByRole("button", { name: "Enviar orden" }).click();
-  await expect(page.locator(".orden-radio")).toContainText(
-    "Orden confirmada para LEC",
-  );
+  await page.getByRole("button", { name: "Acercar mapa" }).click();
+  await expect(page.getByLabel("Aumento del mapa")).toHaveText("1.6×");
+  await page.getByRole("button", { name: "Seleccionar a SAI" }).click();
+  await expect(page.locator(".televisor")).toContainText("SAI");
   await expect(page.locator(".torre li")).toHaveCount(20);
 });
 
@@ -246,7 +228,7 @@ test("la pinza funciona en móvil sin WebGL y sigue dibujando los coches", async
       "data-ampliada",
       "true",
     );
-    await expect(p.getByLabel("Cámara", { exact: true })).toBeDisabled();
+    await expect(p.locator(".cambiar-camara")).toHaveCount(0);
     await salida.click();
     await expect(p.locator(".televisor time")).not.toHaveText("0:00.000");
     await expect(p.locator(".torre li")).toHaveCount(20);

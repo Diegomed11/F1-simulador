@@ -7,8 +7,8 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PitWall | Muro de boxes",
-  description: "Simulación de carrera y decisiones de estrategia.",
+  title: "PitWall | Monza 2024",
+  description: "Simulación de carrera con procesos de Poisson y cadenas de Markov.",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

@@ -19,28 +19,34 @@ class DirectoTest(unittest.TestCase):
         self.assertEqual(sum(len(f["historico"]["paradas"]) for f in grid), 30)
         carrera = iniciar(Inicio(**self.base))
         self.assertEqual(carrera["ambiente"][0]["superficie"], "seca")
-        lluvia = carrera["avisos"][0]
-        self.assertEqual(lluvia["titulo"], "Empieza a llover")
-        seca = iniciar(Inicio(semilla=4))
-        self.assertEqual({v["superficie"] for v in seca["ambiente"]}, {"seca"})
-        self.assertEqual(
-            lluvia["reloj_ms"],
-            min(
-                x["reloj_ms"]
-                for x in carrera["cruces"]
-                if x["vuelta"] == 1 and x["sector"] == 3
-            ),
-        )
+        self.assertTrue(all(v["superficie"] == "seca" for v in carrera["ambiente"]))
+
+    def test_simulador_seco_automatico_y_reproducible(self):
+        for semilla in (14, 42, 63):
+            c = iniciar(Inicio(semilla=semilla))
+            self.assertEqual(c["seleccion"], [])
+            self.assertEqual(c["ordenes"], [])
+            self.assertEqual(c["tasa_incidentes"], 0.08)
+            self.assertEqual(len(c["ambiente"]), 53)
+            self.assertEqual({v["superficie"] for v in c["ambiente"]}, {"seca"})
+            self.assertFalse(any(a["tipo"] == "clima" for a in c["avisos"]))
+            self.assertTrue(any(x["contexto"] == "entrada_pits" for x in c["cruces"]))
+            self.assertFalse(any(x["compuesto"] == "INTERMEDIATE" for x in c["cruces"]))
+        demo = iniciar(Inicio(semilla=14))
+        self.assertEqual(demo["ambiente"][8]["graves"], 1)
+        self.assertEqual(demo["resultado"]["TSU"]["causa_retiro"], "accidente")
+        self.assertEqual(demo["resultado"]["HAM"]["causa_retiro"], "averia_mecanica")
+        self.assertEqual(demo, iniciar(Inicio(semilla=14)))
 
     def test_radios_consecutivas_conservan_el_pasado_y_cambian_la_carrera(self):
         carrera = iniciar(Inicio(**self.base))
-        t = carrera["avisos"][0]["reloj_ms"] + 1000
+        t = min(x["reloj_ms"] for x in carrera["cruces"] if x["sector"] == 3) + 1000
         q = Cambio(
             **self.base,
             coche="LEC",
             anteriores=[],
             reloj_ms=t,
-            compuesto="INTERMEDIATE",
+            compuesto="HARD",
         )
         tras = ordenar(q)
         self.assertEqual(tras["ordenes"][0].vuelta, 2)
@@ -55,7 +61,7 @@ class DirectoTest(unittest.TestCase):
                 x["piloto"] == "LEC"
                 and x["vuelta"] == 3
                 and x["contexto"] == "salida_pits"
-                and x["compuesto"] == "INTERMEDIATE"
+                and x["compuesto"] == "HARD"
                 for x in tras["cruces"]
             )
         )

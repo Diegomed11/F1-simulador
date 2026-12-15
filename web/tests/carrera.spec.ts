@@ -136,7 +136,7 @@ test("el muro permite reproducir, dirigir un equipo y comparar dos políticas", 
   page,
   request,
 }) => {
-  await page.goto("/monza/estrategias");
+  await page.goto("/archivo/monza/estrategias");
   await expect(
     page.getByRole("heading", { name: "Carrera en 3D" }),
   ).toBeVisible();

@@ -109,6 +109,8 @@ def rivales(piloto, ambito):
     inscritos = base()[1]
     if piloto not in inscritos:
         raise ValueError("Piloto desconocido.")
+    if ambito == "automatico":
+        return []
     return [
         p
         for p in inscritos
@@ -122,11 +124,10 @@ def rivales(piloto, ambito):
 def preparar_azar(semilla, clima, tasa):
     config = Configuracion(vueltas=53, tasa_incidentes=tasa)
     inicio = Pista.HUMEDA if clima == "variable" else Pista.SECA
-    escenario = generar_escenario(config, inicio, 53, semilla)
-    condiciones = [inicio] + [
-        x.pista_siguiente if clima in ("variable", "cambiante") else Pista.SECA
-        for x in escenario.vueltas[:-1]
-    ]
+    escenario = generar_escenario(
+        config, inicio, 53, semilla, pista_fija=clima not in ("variable", "cambiante")
+    )
+    condiciones = [inicio] + [x.pista_siguiente for x in escenario.vueltas[:-1]]
     inscritos = base()[1]
     sorteos = {}
     for p, d in inscritos.items():
