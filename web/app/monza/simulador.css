@@ -5,6 +5,44 @@
   --cielo: #8bddde;
   --ambar: #ffc272;
 }
+.simulador .entrada-parque,
+.simulador .cine[data-cargando][data-vista="tv"] {
+  background: #213539 url("/vistas/parrilla-tv.jpg") center / cover no-repeat;
+}
+.simulador .cine[data-vista="tv"] .televisor {
+  left: 1rem;
+  bottom: 0.8rem;
+}
+.camara-actual small {
+  color: var(--suave);
+  margin-right: 7px;
+}
+.camara-actual b {
+  display: inline-block;
+  background: #233b3f;
+  border: 1px solid #526c67;
+  border-radius: 4px;
+  padding: 0.2rem 0.4rem;
+  font-weight: 600;
+}
+.titulo-direccion {
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+  font: 700 clamp(1.13rem, 1.4vw, 1.45rem) var(--display);
+  padding: 0.66rem 0.82rem;
+  border-bottom: 1px solid #51675e;
+}
+.titulo-direccion i {
+  width: 0.8rem;
+  height: 0.75rem;
+  background: repeating-linear-gradient(
+    0deg,
+    #b9cdab 0 2px,
+    transparent 2px 4px
+  );
+  transform: skewX(-12deg);
+}
 .aviso-pista {
   color: var(--ambar);
 }
@@ -280,8 +318,38 @@
   .simulador .titulo-torre {
     padding-block: 8px;
   }
+  .simulador .telemetria-vivo {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 10px;
+  }
+  .simulador .telemetria-vivo b {
+    font-size: 1.28rem;
+    margin: 0;
+  }
+  .simulador .telemetria-vivo em {
+    font-size: 0.81rem;
+  }
+  .simulador .telemetria-vivo strong {
+    font-size: 0.94rem;
+  }
+  .simulador .telemetria-vivo small {
+    font-size: 0.6rem;
+  }
+  .titulo-direccion {
+    padding-block: 6px;
+  }
+  .modelos .proceso {
+    padding-block: 8px;
+  }
 }
 @media (max-width: 950px) {
+  .simulador .telemetria-vivo,
+  .titulo-direccion {
+    display: none;
+  }
   .simulador .puesto-mando {
     display: flex;
     flex-direction: column;
@@ -445,8 +513,9 @@
   .simulador .botonera-mapa button {
     width: 28px;
   }
-  .simulador .cine .televisor {
+  .simulador .cine[data-vista] .televisor {
     font-size: 0.81rem;
+    bottom: auto;
     left: 10px;
     top: 10px;
     right: auto;

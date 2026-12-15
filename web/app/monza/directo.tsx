@@ -92,6 +92,10 @@ function Modelos({
     .reverse();
   return (
     <aside className="modelos" aria-label="Procesos de la simulación">
+      <div className="titulo-direccion">
+        <i aria-hidden="true" />
+        Dirección de Carrera
+      </div>
       <div className="proceso poisson">
         <h2>
           <span aria-hidden="true">λ</span> Poisson

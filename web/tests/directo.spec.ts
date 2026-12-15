@@ -115,7 +115,7 @@ test("un choque cuenta en Poisson y la cámara muestra la neutralización", asyn
   await page
     .getByRole("button", { name: "Seleccionar a " + golpe.piloto })
     .click();
-  await page.getByRole("button", { name: "Cámara de pista" }).click();
+
   await expect(
     page.getByRole("button", { name: "Ver circuito", exact: true }),
   ).toBeVisible();
@@ -132,6 +132,15 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
   const iniciar = page.getByRole("button", { name: "Iniciar carrera" });
   await expect(iniciar).toBeEnabled({ timeout: 20000 });
   await expect(page.locator("select,nav,form")).toHaveCount(0);
+  await expect(page.locator(".camara-actual b")).toHaveText("Cámara de pista");
+  await expect(page.locator(".cine .credito-mapa")).toBeVisible();
+  await expect(page.locator(".cine .exploracion")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".titulo-direccion")).toBeHidden();
+  expect((await page.locator(".televisor").boundingBox())!.height).toBeLessThan(
+    50,
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(
     page.getByRole("button", { name: "Seleccionar a PER" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -185,11 +194,17 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
   await expect(pausa).toBeVisible();
   await expect(page.locator(".numero-vuelta")).toContainText("01");
   await pausa.click();
+  await page.getByRole("button", { name: "Ver circuito", exact: true }).click();
   const repetir = page.waitForResponse("**/api/iniciar-monza");
   await page.getByRole("button", { name: "Repetir demo" }).click();
   expect((await repetir).request().postDataJSON()).toEqual({ semilla: 1552 });
   await expect(pausa).toBeVisible();
-  await page.clock.fastForward(7500);
+  await expect(page.locator(".camara-actual b")).toHaveText("Cámara de pista");
+  await page.clock.fastForward(8000);
+  await expect(page.locator(".televisor strong")).toHaveText(
+    /TV · (?!PER)[A-Z]{3}/,
+  );
+  await expect(page.locator(".markov")).toContainText("PER");
   await expect(page.locator(".sucesos")).toContainText("Choque de ALO");
   await expect(page.locator(".sucesos")).toContainText("PER abandona");
 });

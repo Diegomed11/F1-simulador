@@ -170,10 +170,21 @@ export default function Repeticion({
   const [piloto, setPiloto] = useState(
     pilotoInicial ?? inscritos[0]?.piloto ?? "LEC",
   );
-  const [camara, setCamara] = useState("mapa"),
+  const [vista, setCamara] = useState(directo ? "tv" : "mapa"),
+    [enToma, setEnToma] = useState(""),
     [vel, setVel] = useState(
       directo?.restaurar?.velocidad ?? (directo ? 64 : 1),
     );
+  const preparandoTV = vista === "tv" && !tomas && !ligero;
+  const camara = preparandoTV || ligero ? "mapa" : vista;
+  const cargando =
+    estado || (preparandoTV ? "Preparando cámara de pista…" : "");
+  useEffect(() => {
+    // Con una descarga lenta se puede empezar en la maqueta sin esperar todo el circuito.
+    if (!preparandoTV || estado) return;
+    const espera = window.setTimeout(() => setCamara("mapa"), 6000);
+    return () => window.clearTimeout(espera);
+  }, [preparandoTV, estado]);
   const [marcha, setMarcha] = useState(false),
     [ms, setMs] = useState(0);
   const tiempo = useRef(0),
@@ -484,7 +495,7 @@ export default function Repeticion({
       if (cerrado || !rutas) return;
       const { porPiloto, ambiente, lideres, inscritos, incidencias, impactos } =
         datos.current;
-      const { piloto, camara } = accion.current,
+      const { piloto: seleccionado, camara } = accion.current,
         alto = Math.max(1, div.clientHeight),
         ancho = Math.max(1, div.clientWidth);
       const poses = situarParrilla(
@@ -495,7 +506,30 @@ export default function Repeticion({
         impactos,
       );
       puntosPilotos.clear();
-      const idxSeguido = inscritos.findIndex((f) => f.piloto === piloto);
+      let idxSeguido = inscritos.findIndex((f) => f.piloto === seleccionado);
+      // Mantener la selección para la estadística. Si el coche ya salió de la
+      // escena, la transmisión sigue al primero que sigue rodando.
+      if (directo && camara === "tv" && !poses[idxSeguido]) {
+        let mejor = -Infinity;
+        for (const [i, pose] of poses.entries()) {
+          if (!pose || pose.progreso <= mejor) continue;
+          const finPiloto = incidencias?.[inscritos[i].piloto]?.pista_ms;
+          if (finPiloto != null && tiempo.current >= finPiloto) continue;
+          mejor = pose.progreso;
+          idxSeguido = i;
+        }
+        if (mejor === -Infinity) {
+          const ultimo = poses.findIndex(Boolean);
+          if (ultimo >= 0) idxSeguido = ultimo;
+        }
+      }
+      const piloto = inscritos[idxSeguido]?.piloto ?? seleccionado;
+      if (
+        directo &&
+        camara === "tv" &&
+        (piloto !== pilotoAnterior || camaraAnterior !== camara)
+      )
+        setEnToma(piloto);
       const fSeguido = inscritos[idxSeguido],
         pasosSeguido = porPiloto.get(piloto) ?? [];
       const seguido =
@@ -1039,12 +1073,12 @@ export default function Repeticion({
           },
           undefined,
           () => {
-            if (!cerrado) setTomas(false);
+            if (!cerrado) setCamara("mapa");
           },
         );
       })
       .catch(() => {
-        if (!cerrado) setTomas(false);
+        if (!cerrado) setCamara("mapa");
       });
     return () => {
       cerrado = true;
@@ -1237,7 +1271,8 @@ export default function Repeticion({
         <div
           className="vista-monza cine"
           data-ampliada={pantalla === "ampliada" || undefined}
-          data-cargando={!!estado || undefined}
+          data-cargando={!!cargando || undefined}
+          data-vista={vista}
         >
           <div
             ref={host}
@@ -1251,7 +1286,7 @@ export default function Repeticion({
             }
             aria-label="Circuito y monoplazas en movimiento"
           />
-          {estado && <span role="status">{estado}</span>}
+          {cargando && <span role="status">{cargando}</span>}
           {camara !== "mapa" && (
             <a
               className="credito-mapa"
@@ -1277,7 +1312,7 @@ export default function Repeticion({
           >
             <b>Recta de salida</b>
           </div>
-          {camara === "mapa" && !estado && (
+          {camara === "mapa" && !cargando && (
             <>
               <div className="herramientas-mapa" aria-label="Explorar Monza">
                 {!directo && (
@@ -1385,7 +1420,16 @@ export default function Repeticion({
             </>
           )}
           <div className="televisor">
-            <strong>{piloto}</strong> {situacion} · <time>{reloj(ms)}</time>
+            {directo && camara === "tv" && enToma && enToma !== piloto ? (
+              <>
+                <strong>TV · {enToma}</strong> · {piloto} {situacion}
+              </>
+            ) : (
+              <>
+                <strong>{piloto}</strong> {situacion}
+              </>
+            )}{" "}
+            · <time>{reloj(ms)}</time>
           </div>
           {(neutralizada || !directo) && (
             <div className="superficie-tv">
@@ -1402,6 +1446,28 @@ export default function Repeticion({
           )}
         </div>
         <aside aria-label="Posiciones de los veinte coches" className="torre">
+          {directo && (
+            <div className="telemetria-vivo">
+              <small>VUELTA DEL LÍDER</small>
+              <b>
+                {vueltaLider(ms)} <em>/ 53</em>
+              </b>
+              <small>RITMO · {piloto}</small>
+              <strong>
+                {(() => {
+                  const completados = pasos.slice(0, indice);
+                  const ultimo = completados.findLast((x) => x.sector === 3);
+                  const previo = completados.findLast(
+                    (x) =>
+                      x.sector === 3 && x.vuelta === (ultimo?.vuelta ?? 0) - 1,
+                  );
+                  return ultimo
+                    ? reloj(ultimo.reloj_ms - (previo?.reloj_ms ?? 0))
+                    : "—";
+                })()}
+              </strong>
+            </div>
+          )}
           <div className="titulo-torre">
             {ms === 0 ? "Parrilla" : "Posiciones"}
             {ms === 0 || directo ? (
@@ -1473,7 +1539,7 @@ export default function Repeticion({
         <button
           className="arrancar"
           data-pausa={marcha}
-          disabled={directo?.iniciando || !!estado}
+          disabled={directo?.iniciando || !!cargando}
           onClick={() => {
             if (directo && (directo.semilla === null || ms >= fin)) {
               directo.iniciar();
@@ -1507,7 +1573,7 @@ export default function Repeticion({
                 disabled={directo.iniciando}
                 onClick={() => {
                   setVel(64);
-                  setCamara("mapa");
+                  setCamara(tomas && !ligero ? "tv" : "mapa");
                   setPiloto("PER");
                   mando.current?.enfocar("Todo Monza");
                   directo.iniciar(true);
@@ -1533,14 +1599,17 @@ export default function Repeticion({
               ))}
             </div>
             <span className="camara-actual">
-              {camara === "mapa" ? "Circuito completo" : "Cámara de pista"}
+              <small>Cámara</small>
+              <b>
+                {vista === "mapa" ? "Circuito completo" : "Cámara de pista"}
+              </b>
             </span>
             {!ligero && (
               <button
                 type="button"
                 className="cambiar-camara"
                 aria-label={
-                  camara === "mapa" ? "Cámara de pista" : "Ver circuito"
+                  vista === "mapa" ? "Cámara de pista" : "Ver circuito"
                 }
                 disabled={!tomas}
                 onClick={() => setCamara(camara === "mapa" ? "tv" : "mapa")}
@@ -1557,7 +1626,7 @@ export default function Repeticion({
                   <rect x="2" y="6" width="13" height="12" rx="2" />
                   <path d="m15 10 7-4v12l-7-4Z" />
                 </svg>
-                {camara === "mapa" ? "Cámara de pista" : "Ver circuito"}
+                {vista === "mapa" ? "Cámara de pista" : "Ver circuito"}
               </button>
             )}
           </>

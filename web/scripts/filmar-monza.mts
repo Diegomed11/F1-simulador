@@ -24,9 +24,13 @@ try {
     if (m.type() === "error") errores.push(m.text());
   });
   await p.goto(origen);
-  await p.locator(".cambiar-camara:enabled").waitFor({ timeout: 120000 });
+  await p
+    .getByRole("button", { name: "Ver circuito", exact: true })
+    .and(p.locator(":enabled"))
+    .waitFor({ timeout: 30000 });
   await p.evaluate(() => document.fonts.ready);
   await p.mouse.move(0, 0);
+  await p.screenshot({ path: join(salida, "parrilla-tv.png") });
   const tocar = async (nombre: string) =>
     p
       .getByRole("button", { name: nombre, exact: true })

@@ -63,6 +63,9 @@ test("la cámara se puede explorar antes de salir y durante la carrera", async (
   page,
 }) => {
   await page.goto("/");
+  await page
+    .getByRole("button", { name: "Ver circuito", exact: true })
+    .click({ timeout: 25000 });
   const aumento = page.getByLabel("Aumento del mapa");
   const panel = page.locator(".cine .exploracion"),
     reloj = page.locator(".televisor time");
@@ -107,6 +110,9 @@ test("la pantalla completa conserva el encuadre al volver al muro", async ({
   page,
 }) => {
   await page.goto("/monza/carrera");
+  await page
+    .getByRole("button", { name: "Ver circuito", exact: true })
+    .click({ timeout: 25000 });
   await page
     .getByRole("button", { name: "Acercar mapa" })
     .click({ timeout: 25000 });

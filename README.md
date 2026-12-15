@@ -2,25 +2,25 @@
 
 Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed11). En Monza, 20 coches disputan 53 vueltas en seco. La pregunta para clase es **¿cómo cambia una carrera cuando el azar determina los incidentes en pista y las averías de cada coche?**
 
-[Abrir simulador local](http://127.0.0.1:3000/) · [Video de 15 segundos](assets/vistas/monza-en-directo.mp4) · [Captura de la carrera](assets/vistas/directo-monza.png) · [Cambiar de PC](#cómo-cambiar-de-pc-sin-perder-el-punto-de-trabajo)
+[Abrir simulador local](http://127.0.0.1:3000/) · [Video de 15 segundos](assets/vistas/monza-en-directo.mp4) · [Parrilla en TV](assets/vistas/parrilla-tv.png) · [Captura de la carrera](assets/vistas/directo-monza.png) · [Cambiar de PC](#cómo-cambiar-de-pc-sin-perder-el-punto-de-trabajo)
 
 ## Relevo vigente entre PCs
 
 | Dato | Estado al 15 de diciembre de 2026 |
 |---|---|
-| Entrega | Se recuperó el diseño de «Gran Premio de Italia 2024» con la maqueta completa de Monza, la recta de salida en recuadro y los controles de giro e inclinación. La carrera sigue en seco con paradas automáticas, sin submenús. |
-| Primer paso en la otra PC | Sincronizar `main` según «Cómo cambiar de PC». Seguir «Arrancar el simulador», abrir la portada y pulsar **Iniciar carrera**. Si hay avance guardado, pulsar **Repetir demo**. La salida de exposición usa la semilla 1552, Pérez y 64×. |
+| Entrega | La cámara de pista abre en la parrilla y sigue al piloto seleccionado desde los puestos originales de televisión. Si el piloto desaparece tras retirarse, la TV sigue al primero que continúa en carrera. El panel mantiene los datos del piloto elegido. Se recuperaron el marco del Gran Premio, el ritmo y la vuelta del líder a la izquierda y Dirección de Carrera a la derecha. |
+| Primer paso en la otra PC | Sincronizar `main` según «Cómo cambiar de PC». Seguir «Arrancar el simulador», abrir la portada y comprobar que se ve la parrilla bajo el puente de Monza. Pulsar **Iniciar carrera** o **Repetir demo** si hay avance guardado. En la semilla 1552 a 64×, pausar al ver la avería de Pérez para explicar Markov. |
 | Continuidad | El navegador conserva la semilla, el reloj, el piloto y la velocidad al recargar. La partida se recupera en pausa en esa PC, perfil y dirección si el navegador permite guardar datos. La nueva calibración usa `pitwall.monza.seco.v2`. El progreso de la versión anterior permanece aparte porque la misma semilla produce sucesos diferentes. GitHub sincroniza código y documentación. |
 | Motor | [Sorteos](backend/pitwall/simulacion.py) · [Incidentes, fiabilidad y conducción automática](backend/pitwall/competicion.py) · [API en seco](backend/pitwall/directo.py). |
-| Interfaz | [Panel y guardado](web/app/monza/directo.tsx) · [Reloj, clasificación y visor](web/app/monza/repeticion.tsx) · [Estilos](web/app/monza/simulador.css) · [Grabación](web/scripts/filmar-monza.mts). |
-| Verificación | Pasaron las 43 pruebas de Python, la compilación de producción y las 25 pruebas de Playwright. Ver [comandos de prueba](#verificar-la-conexión-de-extremo-a-extremo). Se comprobaron las tasas, el orden de los sucesos, la repetición, la recuperación en pausa, la meta y la vista móvil. El [video](assets/vistas/monza-en-directo.mp4) conserva los primeros 11.5 segundos seguidos y luego salta al final. |
+| Interfaz | [Panel y guardado](web/app/monza/directo.tsx) · [Reloj, clasificación y visor](web/app/monza/repeticion.tsx) · [Puestos de TV](web/app/monza/camaras-pista.ts) · [Vista previa](web/public/vistas/parrilla-tv.jpg) · [Estilos](web/app/monza/simulador.css) · [Grabación](web/scripts/filmar-monza.mts). |
+| Verificación | Pasaron las 43 pruebas de Python, la compilación de producción y las 25 pruebas de Playwright. Ver [comandos de prueba](#verificar-la-conexión-de-extremo-a-extremo). Se comprobaron la TV al abrir y repetir, el cambio de coche tras la avería, el tamaño del reloj en móvil, la recuperación en pausa, la meta y el mapa sin WebGL. El [video](assets/vistas/monza-en-directo.mp4) conserva los primeros 11.5 segundos seguidos y luego salta al final. |
 | Pendiente | Ensayar en el proyector del aula con la resolución de la otra PC. Sin bloqueos conocidos. Las comparaciones de estrategias, el clima variable y el laboratorio quedan como material histórico fuera de la pantalla de carrera. |
 
 Para retomar con Codex, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». Los relevos anteriores están en el historial de Git.
 
 ## Guion para la demostración
 
-1. Pulsa **Iniciar carrera**. El simulador ya tiene seleccionado a Pérez (PER) y reproduce la carrera a **64×**. Los avisos aparecen en la barra sobre el circuito y quedan en el registro. La semilla 1552 se eligió entre simulaciones del motor para que los dos procesos se vean en pocos segundos.
+1. Pulsa **Iniciar carrera**. La cámara de pista ya enfoca a Pérez (PER) y reproduce la carrera a **64×**. Los avisos aparecen en la barra sobre el circuito y quedan en el registro. La semilla 1552 se eligió entre simulaciones del motor para que los dos procesos se vean en pocos segundos.
 2. **Segundo 4 · Poisson**. En la vuelta 4 del líder, Alonso (ALO) choca y se neutraliza la vuelta. Se sortea un conteo independiente por vuelta del líder con λ = 0.20 para toda la pista, frente al 0.08 anterior. Cada incidente tiene un 25 % de probabilidad de ser grave. La media sube de 4.24 a 10.60 incidentes por carrera de 53 vueltas. El retiro por choque cuenta solo en Poisson.
 3. **Segundo 7 · Markov**. Al iniciar su vuelta 6, Pérez se retira por una avería de frenos. En cada vuelta del coche, la probabilidad de seguir operativo es 1 − p y la de retirarse por avería es p. El retiro es absorbente. La matriz, en el orden operativo y retirado por avería, es `[[1 − p, p], [0, 1]]`. Para la demostración se multiplica por cuatro el [riesgo estimado de cada coche](#motor-y-fiabilidad), con tope de 1. Para Pérez, p pasa de aproximadamente 0.043 % a 0.171 % por vuelta.
 4. **Segundo 8 · Pausa**. Señala los dos contadores. Hay un incidente grave y una avería. Para presentar de nuevo pulsa **Repetir demo** (↺ en móvil). En meta, **Nueva carrera** elige una semilla al azar y puede cambiar tanto los sucesos como sus tiempos.
@@ -51,7 +51,7 @@ En la segunda, iniciar la interfaz.
 npm.cmd --prefix web run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
-Abre [Monza](http://127.0.0.1:3000/). Puedes pausar, reanudar, elegir 1×, 16× o 64× y cambiar entre la maqueta y la cámara de pista. Toca un coche o elige su fila para ver su estado y riesgo. Usa la rueda o una pinza para acercarte y arrastra para mover el mapa. El botón de centrar recupera el circuito completo.
+Abre [Monza](http://127.0.0.1:3000/). La vista inicial es la cámara de pista. Puedes pausar, reanudar, elegir 1×, 16× o 64× y pulsar **Ver circuito** para abrir la maqueta. **Cámara de pista** vuelve a la transmisión. Si la carga de la TV tarda más de seis segundos después de tener la maqueta disponible, se puede arrancar en la maqueta y cambiar a la TV al completarse la descarga. Sin WebGL se usa el mapa ligero. Toca un coche o elige su fila para ver su estado y riesgo. Usa la rueda o una pinza para acercarte y arrastra para mover el mapa. El botón de centrar recupera el circuito completo.
 
 La portada consulta `GET /api/coches-monza` y llama a `POST /api/iniciar-monza` con la semilla inicial o guardada. Para una carrera nueva envía un objeto vacío. Python devuelve los cruces, incidentes y averías. El reloj del navegador sincroniza las posiciones y los contadores.
 
