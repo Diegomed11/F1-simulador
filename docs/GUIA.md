@@ -6,36 +6,32 @@
 
 ## Recorrido de Python para exponer
 
-En Windows abre [Exponer.cmd](../Exponer.cmd) con doble clic o ejecuta el siguiente comando desde la raíz del clon. La primera vez, [prepara el entorno de Python](../README.md#arrancar-el-simulador) con los dos primeros comandos. La exposición de consola funciona sin levantar los servidores, sin Node.js y sin Blender.
+Abre la carpeta `backend/pitwall` en el editor. Selecciona el intérprete `.venv\Scripts\python.exe` del repositorio y ejecuta **un archivo a la vez**. Para prepararlo por primera vez usa los dos primeros comandos de [arranque](../README.md#arrancar-el-simulador). Puedes correr cualquiera de los ocho archivos sin iniciar los servidores, Node.js ni Blender.
 
-```powershell
-.\.venv\Scripts\python.exe backend\pitwall\exposicion.py
-```
-
-**Enter** avanza una pantalla y **Q** seguido de Enter termina el recorrido. La exposición usa la semilla 949531. Hay dos pausas adicionales para separar las probabilidades de la matriz y los cruces de la clasificación. En la consola interactiva aparecen los 20 riesgos y se amplía la matriz de Pérez. Con `--todo` o al redirigir la salida se imprimen las 20 matrices sin pausas.
+Cada ejecución empieza desde cero y usa la semilla 949531 cuando necesita números aleatorios. Los archivos llaman a las mismas clases que usa el motor. No hay que copiar resultados de una terminal a otra. El orden recomendado sigue las preguntas que vas a resolver en clase.
 
 ### Qué enseñar en cada archivo
 
 | Paso | Archivo y código para señalar | Qué explicar al ver la salida |
 |---|---|---|
-| 1 | [procesos.py](../backend/pitwall/procesos.py) · `CongruencialLineal.random` | Cada entero se divide entre 2³². El cuarto uniforme vale 0.854805738. Todavía no se ha decidido si hay un incidente. |
-| 2 | [poisson.py](../backend/pitwall/poisson.py) · `INCIDENTES.sample(u)` | Compara U con F(k). En V1, V2 y V3 sale cero. En V4 sale uno y en V38 salen dos. La media teórica es 10.6 incidentes por carrera. Esta carrera tiene 7 en 6 vueltas. |
+| 1 | [generador.py](../backend/pitwall/generador.py) · `next_int` y `random` | Cada entero se divide entre 2³². El cuarto uniforme vale 0.854805738. Todavía no se ha decidido si hay un incidente. |
+| 2 | [poisson.py](../backend/pitwall/poisson.py) · `Poisson.__init__` y `sample` | Compara U con F(k). En V1, V2 y V3 sale cero. En V4 sale uno y en V38 salen dos. La media teórica es 10.6 incidentes por carrera. Esta carrera tiene 7 en 6 vueltas. |
 | 3 | [sorteos.py](../backend/pitwall/sorteos.py) · `abrir_vuelta` y `Seleccion.indice` | En V4 el sorteo de gravedad supera 0.75. El de selección da el índice 1, el segundo código al ordenar los 20 activos. Es ALO. Los dos sucesos de V38 son leves. |
 | 4 | [fiabilidad.py](../backend/pitwall/fiabilidad.py) · `estimar_inscripciones` y `mostrar_matrices` | Primero enseña los fallos y las vueltas en riesgo. PER tuvo 0 fallos en 818 vueltas y el ajuste con su equipo le asigna un riesgo base positivo. Señala la diferencia entre riesgo base, riesgo de la demo y fiabilidad por vuelta. Después lee cada fila de la matriz. |
-| 5 | [markov.py](../backend/pitwall/markov.py) · `registro["pasos"]` | La fila operativa de PER da el umbral 0.998286325. Compara U en V5 y V6. En V6 pasa a retirado, así que sólo completó 5 vueltas. Con ALO se ve cómo un choque interrumpe la cadena. |
+| 5 | [markov.py](../backend/pitwall/markov.py) · `CadenaMarkov.avanzar` y `registro["pasos"]` | La fila operativa de PER da el umbral 0.998286325. Compara U en V5 y V6. En V6 pasa a retirado, así que sólo completó 5 vueltas. Con ALO se ve cómo un choque interrumpe la cadena. |
 | 6 | [ritmo_seco.py](../backend/pitwall/ritmo_seco.py) · `predecir` y `residuos_para` | Suma estimación y variación para cada sector. En V2 Leclerc tarda 85.626 s y acumula 173.805 s desde la salida. |
 | 7 | [competicion.py](../backend/pitwall/competicion.py) · `disputar` | Lee los cruces en orden de reloj. NOR pasa primero por el sector 1 y LEC termina antes la primera vuelta. Al final se ordena por distancia y tiempo. NC indica que el coche quedó sin clasificación. |
 | 8 | [api.py](../backend/pitwall/api.py) · `avisos` | Muestra un cruce real en milisegundos y los dos primeros avisos. Divide 258.392 y 445.371 segundos entre 64 para situarlos en la web. Ejecutar este archivo imprime la muestra. Para servir peticiones se usa Uvicorn. |
 
-Las clases matemáticas `Poisson`, `Bernoulli` y `CadenaMarkov` viven en [procesos.py](../backend/pitwall/procesos.py). Los archivos de demostración utilizan esas mismas clases y los registros del motor. Cada archivo se puede ejecutar por separado. El recorrido completo comparte en memoria una carrera para consultar sus sorteos y tiempos.
+En cada archivo, el bloque `if __name__ == "__main__"` imprime los resultados al ejecutarlo directamente. Cuando la web importa las clases, esos bloques no se ejecutan. `consola.py` resuelve las importaciones y el parámetro opcional de piloto. `procesos.py` conserva las rutas de importación anteriores. Ambos son auxiliares.
 
-### Ejecutar sólo una parte
+### Comandos opcionales desde la raíz
 
-En el editor selecciona el intérprete `.venv\Scripts\python.exe` del proyecto y pulsa **Ejecutar archivo de Python** en cualquiera de los ocho archivos. También puedes usar PowerShell desde la raíz.
+Ejecuta la primera línea una vez y luego sólo el comando del archivo que quieras ver.
 
 ```powershell
 $python = ".\.venv\Scripts\python.exe"
-& $python backend\pitwall\procesos.py
+& $python backend\pitwall\generador.py
 & $python backend\pitwall\poisson.py
 & $python backend\pitwall\sorteos.py
 & $python backend\pitwall\fiabilidad.py
@@ -59,9 +55,9 @@ Para cerrar, abre la web con **Repetir demo** y, tras la avería, pulsa **Ver c�
 |---|---|---|
 | Elegir la semilla de la presentación | [directo.tsx](../web/app/monza/directo.tsx) | `demostracion` fija la primera carrera y la repetición. **Nueva carrera** solicita otra semilla al terminar. |
 | Seguir la petición | [Next.js](../web/app/api/%5Brecurso%5D/route.ts) y [FastAPI](../backend/pitwall/api.py) | `coches()` da la parrilla. `iniciar()` llama a `simular()` y devuelve la carrera completa. |
-| Explicar las distribuciones | [procesos.py](../backend/pitwall/procesos.py) | `CongruencialLineal`, `Bernoulli`, `Poisson.tabla` y `CadenaMarkov.matriz`. |
+| Explicar las distribuciones | [generador.py](../backend/pitwall/generador.py), [poisson.py](../backend/pitwall/poisson.py) y [markov.py](../backend/pitwall/markov.py) | `CongruencialLineal`, `Bernoulli`, `Poisson.tabla` y `CadenaMarkov.matriz`. |
 | Ver qué uniforme corresponde a cada vuelta | [sorteos.py](../backend/pitwall/sorteos.py) | `Sorteos` reserva números. `abrir_vuelta` y `averia` registran lo observado. `informe` lo devuelve a la web. |
-| Cambiar la frecuencia de sucesos | [sorteos.py](../backend/pitwall/sorteos.py) y [competicion.py](../backend/pitwall/competicion.py) | `INCIDENTES` es la tasa por vuelta, `GRAVEDAD` la probabilidad condicional y `FACTOR_AVERIAS` el multiplicador del riesgo mecánico. Reinicia Python después de editarlos. |
+| Cambiar la frecuencia de sucesos | [poisson.py](../backend/pitwall/poisson.py), [sorteos.py](../backend/pitwall/sorteos.py) y [competicion.py](../backend/pitwall/competicion.py) | `INCIDENTES` es la tasa por vuelta, `GRAVEDAD` la probabilidad condicional y `FACTOR_AVERIAS` el multiplicador del riesgo mecánico. Reinicia Python después de editarlos. |
 | Justificar el riesgo | [fiabilidad.py](../backend/pitwall/fiabilidad.py) y [participaciones.csv](../backend/pitwall/datos/fiabilidad_2024/participaciones.csv) | Fallos y exposición por piloto y equipo en las 15 primeras rondas de 2024. |
 | Revisar tiempos y orden de llegada | [datos](../backend/pitwall/datos/), [ritmo_seco.py](../backend/pitwall/ritmo_seco.py), [trafico.py](../backend/pitwall/trafico.py), [parrilla.py](../backend/pitwall/parrilla.py) | Ritmo por sector, adelantamientos, cruces y clasificación por distancia y tiempo. |
 | Entender el reloj | [competicion.py](../backend/pitwall/competicion.py) y [repeticion.tsx](../web/app/monza/repeticion.tsx) | `correr` procesa la próxima entrada de sector. La reproducción sincroniza coches, avisos y posiciones en milisegundos. |

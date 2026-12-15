@@ -1,7 +1,6 @@
-"""Utilidades de la exposición. Importar el motor nunca inicia la presentación."""
+"""Importaciones y argumentos para ejecutar cada archivo desde el editor."""
 
 import argparse
-from functools import cache
 from pathlib import Path
 import sys
 
@@ -25,14 +24,3 @@ def piloto_elegido(predeterminado=None):
         help="Código de tres letras, por ejemplo PER",
     )
     return parser.parse_args().piloto
-
-
-@cache
-def ejemplo():
-    """Una sola carrera para todas las pantallas, con sus sorteos originales."""
-    from .competicion import base, disputar
-    from .procesos import SEMILLA_DEMO
-    from .sorteos import Sorteos
-
-    sorteos = Sorteos(SEMILLA_DEMO, base().inscritos)
-    return disputar(sorteos), sorteos

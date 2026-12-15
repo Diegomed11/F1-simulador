@@ -85,15 +85,15 @@ def mostrar():
     """Muestra una parte de la respuesta HTTP sin iniciar un servidor."""
     import json
 
-    from .consola import ejemplo
+    from .generador import SEMILLA_DEMO
 
-    carrera, _ = ejemplo()
+    carrera = iniciar(Inicio(semilla=SEMILLA_DEMO))
     print("8. FastAPI | De los tiempos a la pantalla")
     print(f"POST /api/iniciar-monza  |  semilla = {carrera['semilla']}")
     print("Primer cruce de sector de la respuesta, en milisegundos")
     print(json.dumps(carrera["cruces"][0], indent=2, ensure_ascii=False))
     print("Primeros avisos | Reloj de carrera y tiempo de reproducción a 64x")
-    for evento in sorted(avisos(carrera), key=lambda e: e["reloj_ms"])[:2]:
+    for evento in carrera["avisos"][:2]:
         segundos = evento["reloj_ms"] / 1000
         print(f"{segundos:8.3f} s    {segundos/64:5.2f} s    {evento['titulo']}")
     print(

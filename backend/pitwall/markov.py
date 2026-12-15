@@ -1,16 +1,37 @@
-"""Paso 5. Consultar las transiciones mecánicas que aplicó el motor."""
+"""Cadena de Markov para el estado mecánico de cada coche."""
+
+from enum import IntEnum
 
 if __name__ == "__main__" and not __package__:
     from consola import paquete
 
     __package__ = paquete()
 
-from .consola import ejemplo, piloto_elegido
-from .procesos import Estado
+from .generador import Bernoulli, SEMILLA_DEMO
+
+
+class Estado(IntEnum):
+    OPERATIVO = 0
+    RETIRADO = 1
+
+
+class CadenaMarkov:
+    """Una transición por vuelta propia. Los accidentes se gestionan fuera de la cadena."""
+
+    def __init__(self, p: float):
+        self.filas = (Bernoulli(p), Bernoulli(1.0))
+        self.matriz = tuple((1 - fila.p, fila.p) for fila in self.filas)
+        self.estado = Estado.OPERATIVO
+
+    def avanzar(self, u: float) -> Estado:
+        self.estado = Estado(self.filas[self.estado].sample(u))
+        return self.estado
 
 
 def mostrar(piloto="PER"):
-    carrera, _ = ejemplo()
+    from .competicion import correr
+
+    carrera = correr(SEMILLA_DEMO)
     registro = carrera["markov"][piloto]
     umbral, riesgo = registro["matriz"][Estado.OPERATIVO]
     pasos = registro["pasos"]
@@ -38,4 +59,6 @@ def mostrar(piloto="PER"):
 
 
 if __name__ == "__main__":
+    from .consola import piloto_elegido
+
     mostrar(piloto_elegido("PER"))

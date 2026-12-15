@@ -220,10 +220,7 @@ def disputar(sorteos: Sorteos):
     )
 
 
-def mostrar_cruces():
-    from .consola import ejemplo
-
-    carrera, _ = ejemplo()
+def mostrar_cruces(carrera):
     print(f"7. Motor de eventos discretos | Semilla {carrera['semilla']}")
     print("Primera vuelta. Cada cruce queda ordenado por el reloj acumulado.")
     print("Reloj (s)     Piloto   Sector   Parcial (s)")
@@ -235,10 +232,7 @@ def mostrar_cruces():
     print("El siguiente evento de cada coche se programa al terminar su sector.")
 
 
-def mostrar_clasificacion():
-    from .consola import ejemplo
-
-    carrera, _ = ejemplo()
+def mostrar_clasificacion(carrera):
     print("Clasificación | Primero distancia recorrida, después tiempo")
     print("Puesto  Piloto   Vueltas   Reloj (s)   Estado")
     estados = {None: "Meta", "accidente": "Choque", "averia_mecanica": "Avería"}
@@ -256,6 +250,9 @@ def mostrar_clasificacion():
 
 
 if __name__ == "__main__":
-    mostrar_cruces()
+    from .generador import SEMILLA_DEMO
+
+    carrera = correr(SEMILLA_DEMO)
+    mostrar_cruces(carrera)
     print()
-    mostrar_clasificacion()
+    mostrar_clasificacion(carrera)

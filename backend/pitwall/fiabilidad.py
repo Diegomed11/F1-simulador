@@ -110,7 +110,7 @@ def mostrar_probabilidades(piloto=None):
 
 
 def mostrar_matrices(piloto=None):
-    from .procesos import CadenaMarkov
+    from .markov import CadenaMarkov
 
     print("Matrices de transición | Filas = estado actual, columnas = siguiente")
     print("Cada fila suma 1. Retirado por avería es un estado absorbente.")

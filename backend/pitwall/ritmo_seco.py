@@ -14,7 +14,7 @@ if __name__ == "__main__" and not __package__:
 
     __package__ = paquete()
 
-from .procesos import CongruencialLineal
+from .generador import CongruencialLineal, SEMILLA_DEMO
 
 DATOS = Path(__file__).with_name("datos")
 COMPUESTOS = ("MEDIUM", "HARD", "SOFT")
@@ -246,10 +246,11 @@ def consultar_ritmo():
 
 def mostrar():
     """Explica una vuelta libre de paradas con el sorteo que usó el motor."""
-    from .competicion import base
-    from .consola import ejemplo
+    from .competicion import base, disputar
+    from .sorteos import Sorteos
 
-    carrera, sorteos = ejemplo()
+    sorteos = Sorteos(SEMILLA_DEMO, base().inscritos)
+    carrera = disputar(sorteos)
     piloto, vuelta = "LEC", 2
     pasos = [
         c for c in carrera["cruces"] if c["piloto"] == piloto and c["vuelta"] == vuelta

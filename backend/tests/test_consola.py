@@ -1,20 +1,16 @@
 """El material para clase debe reproducir los valores que entrega FastAPI."""
 
-from contextlib import redirect_stdout
-from io import StringIO
 from pathlib import Path
 import subprocess
 import sys
 import unittest
-from unittest.mock import patch
 
-from backend.pitwall import exposicion
 from backend.pitwall.api import simular
-from backend.pitwall.procesos import SEMILLA_DEMO
+from backend.pitwall.generador import SEMILLA_DEMO
 
 
 def ejecutar(archivo, *argumentos):
-    ruta = Path(exposicion.__file__).with_name(archivo + ".py")
+    ruta = Path(__file__).resolve().parents[1] / "pitwall" / (archivo + ".py")
     return subprocess.run(
         [sys.executable, "-X", "utf8", str(ruta), *argumentos],
         cwd=ruta.parent,
@@ -24,7 +20,7 @@ def ejecutar(archivo, *argumentos):
     ).stdout
 
 
-class ExposicionTest(unittest.TestCase):
+class ConsolaTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.carrera = simular(SEMILLA_DEMO)
@@ -45,7 +41,7 @@ class ExposicionTest(unittest.TestCase):
         self.assertIn("PER |", per)
 
     def test_poisson_intervalos_y_numeros_del_generador(self):
-        generador = ejecutar("procesos")
+        generador = ejecutar("generador")
         salida = ejecutar("poisson")
         for fila in self.carrera["poisson"]:
             self.assertIn(f"[{fila['desde']:.11f}, {fila['hasta']:.11f})", salida)
@@ -91,16 +87,14 @@ class ExposicionTest(unittest.TestCase):
             self.assertIn(evento["titulo"], salida)
             self.assertIn(f"{evento['reloj_ms']/64000:.2f} s", salida)
 
-    def test_recorrido_completo_y_pausas(self):
-        completo = ejecutar("exposicion", "--todo")
-        self.assertEqual(completo.count("De / a"), 20)
-        with (
-            patch.object(sys, "argv", ["exposicion.py"]),
-            patch.object(sys.stdin, "isatty", return_value=True),
-            patch("builtins.input", return_value="") as avanzar,
-            redirect_stdout(StringIO()) as terminal,
-        ):
-            exposicion.main()
-        self.assertEqual(avanzar.call_count, 9)
-        self.assertEqual(terminal.getvalue().count("De / a"), 1)
-        self.assertIn("Clasificación |", terminal.getvalue())
+    def test_generador_se_ejecuta_solo_desde_la_raiz(self):
+        ruta = Path(__file__).resolve().parents[1] / "pitwall" / "generador.py"
+        salida = subprocess.run(
+            [sys.executable, "-S", "-X", "utf8", str(ruta)],
+            cwd=ruta.parents[2],
+            check=True,
+            capture_output=True,
+            encoding="utf-8",
+        ).stdout
+        self.assertIn("Semilla X0 = 949531", salida)
+        self.assertIn("3671362687      0.854805738", salida)

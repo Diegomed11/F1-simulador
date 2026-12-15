@@ -1,15 +1,60 @@
-"""Paso 2. Convertir un uniforme en una cantidad de incidentes por vuelta."""
+"""Distribución para el número de incidentes por vuelta del líder."""
+
+from bisect import bisect_right
+from dataclasses import dataclass
+from math import exp, isfinite
 
 if __name__ == "__main__" and not __package__:
     from consola import paquete
 
     __package__ = paquete()
 
-from .procesos import CongruencialLineal, SEMILLA_DEMO
-from .sorteos import INCIDENTES, VUELTAS
+from .generador import CongruencialLineal, SEMILLA_DEMO, validar_uniforme
+
+
+@dataclass(frozen=True)
+class Intervalo:
+    k: int
+    probabilidad: float
+    desde: float
+    hasta: float
+
+
+class Poisson:
+    """Incremento por vuelta del líder. Inversión de F(k) con intervalos [desde, hasta)."""
+
+    def __init__(self, tasa: float):
+        if not isfinite(tasa) or not 0 <= tasa <= 10:
+            raise ValueError(
+                "Esta tabla de incidentes admite tasas de 0 a 10 por vuelta."
+            )
+        self.tasa = tasa
+        filas = []
+        k, acumulada, masa = 0, 0.0, exp(-tasa)
+        # Al superar el mayor U de 32 bits ya no hay otro resultado representable.
+        maximo = 1 - 1 / CongruencialLineal.m
+        while acumulada <= maximo:
+            superior = min(1.0, acumulada + masa)
+            filas.append(Intervalo(k, masa, acumulada, superior))
+            acumulada = superior
+            k += 1
+            masa *= tasa / k
+        self.tabla = tuple(filas)
+        self._limites = tuple(f.hasta for f in self.tabla)
+
+    def sample(self, u: float) -> int:
+        validar_uniforme(u)
+        if u > 1 - 1 / CongruencialLineal.m:
+            raise ValueError("El uniforme excede la resolución del generador.")
+        return bisect_right(self._limites, u)
+
+
+INCIDENTES = Poisson(0.20)
 
 
 def mostrar():
+    from .sorteos import VUELTAS
+
     print("2. Poisson | Incidentes por vuelta del líder")
     print(
         f"Tasa = {INCIDENTES.tasa:.2f} por vuelta. Media en {VUELTAS} vueltas = "

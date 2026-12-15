@@ -7,10 +7,11 @@ if __name__ == "__main__" and not __package__:
 
     __package__ = paquete()
 
-from .procesos import Bernoulli, CadenaMarkov, CongruencialLineal, Estado, Poisson
+from .generador import Bernoulli, CongruencialLineal, SEMILLA_DEMO
+from .markov import CadenaMarkov, Estado
+from .poisson import INCIDENTES
 
 VUELTAS = 53
-INCIDENTES = Poisson(0.20)
 GRAVEDAD = Bernoulli(0.25)
 
 
@@ -136,9 +137,10 @@ class Sorteos:
 
 
 def mostrar():
-    from .consola import ejemplo
+    from .competicion import base, disputar
 
-    carrera, sorteos = ejemplo()
+    sorteos = Sorteos(SEMILLA_DEMO, base().inscritos)
+    carrera = disputar(sorteos)
     print(f"3. Bernoulli y selección del piloto | Semilla {carrera['semilla']}")
     print(
         f"Probabilidad de gravedad = {GRAVEDAD.p:.0%}. Grave si U >= {1-GRAVEDAD.p:.2f}."
