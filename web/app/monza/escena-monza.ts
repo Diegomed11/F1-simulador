@@ -8,28 +8,6 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 export const cargadorMonza = () =>
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-export function capasParque(parque: T.Object3D) {
-  let maqueta = false;
-  parque.traverse((o) => {
-    if (o.userData.solo_panorama) maqueta = true;
-  });
-  parque.traverse((o) => {
-    if (!(o instanceof T.Mesh)) return;
-    let panorama = false,
-      nombre = "";
-    for (let p: T.Object3D | null = o; p; p = p.parent) {
-      panorama ||= !!p.userData.solo_panorama;
-      nombre += " " + p.name;
-    }
-    if (panorama) o.layers.set(2);
-    else if (
-      !maqueta ||
-      /Puentes|Bandera a cuadros|Paddock|Hospitalidad|Festejo/.test(nombre)
-    )
-      o.layers.enable(2);
-  });
-}
-
 // Las gotas siguen el volumen de la cámara. El reloj de carrera mantiene quieta la lluvia en pausa.
 export function lluviaDePista() {
   const puntos: number[] = [];

@@ -98,7 +98,7 @@ export function cartografiaMonza(
         .at(-1) ?? potencia;
     const largo = metros / metrosPorPixel,
       izq = 10,
-      yEscala = h - (w < 440 ? 106 : w < 500 ? 85 : 55);
+      yEscala = w < 620 ? 57 : Math.min(225, Math.max(138, w * 0.19)) / 2.1 + 34;
     const origen = xy(new T.Vector3()),
       norte = xy(new T.Vector3(-0.0038, 0, -1));
     const bearing =
@@ -138,7 +138,7 @@ export function cartografiaMonza(
     ctx.stroke();
     if (!visible) return;
     // En los primeros planos el material y las marcas físicas ocupan toda la calzada.
-    const opacidad = Math.max(0, Math.min(0.67, (5 - cam.zoom) / 3.4));
+    const opacidad = Math.max(0, Math.min(0.67, (cam.zoom - 1) * 0.7, (5 - cam.zoom) / 3.4));
     if (opacidad)
       trazas.forEach((puntos, sector) => {
         ctx.beginPath();

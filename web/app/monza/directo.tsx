@@ -509,12 +509,6 @@ export default function Directo() {
             ) : (
               <b>Preparando la parrilla de Monza…</b>
             )}
-            <a
-              className="credito-mapa"
-              href="https://geoportale.agea.gov.it/legal-notes"
-            >
-              Ortofoto © AGEA 2024 · CC BY 4.0
-            </a>
           </div>
         )}
       </main>

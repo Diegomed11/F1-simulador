@@ -1,8 +1,31 @@
 import { expect, test } from "@playwright/test";
 
+test("la vista aérea usa la maqueta de Blender y conserva el encuadre al cargar", async ({
+  page,
+}) => {
+  const recursos: string[] = [];
+  page.on("request", (r) => recursos.push(new URL(r.url()).pathname));
+  const glb = page.waitForResponse("**/models/maqueta_monza.glb");
+  await page.goto("/monza");
+  const modelo = await glb;
+  expect(modelo.ok()).toBeTruthy();
+  const bytes = await modelo.body();
+  const datos = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+  const piezas = datos.nodes.filter(
+    (n: { extras?: { solo_panorama?: boolean } }) => n.extras?.solo_panorama,
+  );
+  expect(piezas).toHaveLength(6);
+  await expect(page.locator(".atlas-monza .cartografia")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Todo Monza" })).toHaveAttribute(
+    "aria-pressed", "true",
+  );
+  expect(recursos.some((r) => r.startsWith("/models/parque"))).toBe(false);
+});
+
 test("una descarga lenta de los modelos permite dar la salida y acercar el mapa", async ({
   page,
 }) => {
+  const planta = page.waitForResponse("**/models/maqueta.webp");
   let liberar!: () => void;
   const permiso = new Promise<void>((ok) => {
     liberar = ok;
@@ -13,6 +36,7 @@ test("una descarga lenta de los modelos permite dar la salida y acercar el mapa"
   });
   try {
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    expect((await planta).ok()).toBeTruthy();
     const salir = page.getByRole("button", { name: "Iniciar carrera" });
     await expect(salir).toBeEnabled({ timeout: 20000 });
     await salir.click();
@@ -33,6 +57,7 @@ test("una descarga lenta de los modelos permite dar la salida y acercar el mapa"
       "Recta y boxes",
     );
     await expect(page.locator(".torre li")).toHaveCount(20);
+    await expect(page.locator(".cine .credito-mapa")).toHaveCount(0);
   } finally {
     liberar();
   }

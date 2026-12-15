@@ -61,7 +61,8 @@ export function explorarMonza(
   const desplazamiento = new T.Vector3();
   let lugar: Destino | "" = "Todo Monza",
     automatico = false;
-  let polarGeneral = 0.46,
+  const inclinacionMaqueta = Math.atan(3 / 4);
+  let polarGeneral = inclinacionMaqueta,
     zoomObjetivo = 0;
   let animacion = 0,
     anterior = -1,
@@ -155,41 +156,20 @@ export function explorarMonza(
   function ajustar() {
     const ratio =
       Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight);
-    // Probar rumbos reales de cámara para aprovechar el panel completo también en vertical.
-    // Se mantiene el norte hacia la parte alta o hacia la izquierda de la pantalla.
-    let escala = Infinity,
-      orientacion = 0,
-      cx = 0,
-      cz = 0;
-    const polar = polarGeneral,
-      cosP = Math.cos(polar);
-    for (let ang = 0; ang <= 90; ang += 2) {
-      const az = T.MathUtils.degToRad(ang),
-        a = Math.cos(az),
-        b = Math.sin(az);
-      let xMin = Infinity,
-        xMax = -Infinity,
-        yMin = Infinity,
-        yMax = -Infinity;
-      for (const p of linea) {
-        const x = p.x * a - p.z * b,
-          y = -cosP * (p.x * b + p.z * a);
-        xMin = Math.min(xMin, x);
-        xMax = Math.max(xMax, x);
-        yMin = Math.min(yMin, y);
-        yMax = Math.max(yMax, y);
-      }
-      const h = Math.max((xMax - xMin) / ratio, yMax - yMin);
-      if (h < escala) {
-        escala = h;
-        orientacion = az;
-        const x = (xMin + xMax) / 2,
-          z = -(yMin + yMax) / (2 * cosP);
-        cx = x * a + z * b;
-        cz = -x * b + z * a;
-      }
+    // Conserva el ángulo y el espacio para el borde del diorama de Blender.
+    const orientacion = T.MathUtils.degToRad(
+      T.MathUtils.clamp(12 + 41 * (ratio - 1), 6, 64),
+    );
+    const a = Math.cos(orientacion), b = Math.sin(orientacion);
+    const polar = polarGeneral, cosP = Math.cos(polar);
+    const caja = new T.Box2();
+    for (const p of linea) {
+      caja.expandByPoint(new T.Vector2(p.x * a - p.z * b, p.x * b + p.z * a));
     }
-    const mitad = escala * 0.52 + 16;
+    const { x, y: z } = caja.getCenter(new T.Vector2());
+    const cx = x * a + z * b, cz = -x * b + z * a;
+    const tam = caja.getSize(new T.Vector2());
+    const mitad = Math.max(tam.y * cosP / 2 + 115, (tam.x / 2 + 115) / ratio) * 1.035;
     cam.left = -mitad * ratio;
     cam.right = mitad * ratio;
     cam.top = mitad;
@@ -258,7 +238,7 @@ export function explorarMonza(
   function enfocar(nombre: Destino) {
     cancelar();
     lugar = nombre;
-    if (nombre === "Todo Monza") polarGeneral = 0.46;
+    if (nombre === "Todo Monza") polarGeneral = inclinacionMaqueta;
     const base = ajustar(),
       completo = nombre === "Todo Monza";
     const punto = completo
