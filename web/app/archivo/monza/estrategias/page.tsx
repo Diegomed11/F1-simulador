@@ -341,7 +341,7 @@ export default function MuroMonza() {
         <div className="cab-interior">
           <a href="/" className="marca">
             <i />
-            <b>PitWall</b>
+            <b>F! simulador</b>
           </a>
           <nav>
             <a href="#estrategias">Estrategia</a>

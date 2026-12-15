@@ -7,7 +7,7 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PitWall | Monza 2024",
+  title: "F! simulador | Monza 2024",
   description: "Simulación de carrera con procesos de Poisson y cadenas de Markov.",
 };
 

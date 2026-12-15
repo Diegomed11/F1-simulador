@@ -30,7 +30,10 @@ try {
     .waitFor({ timeout: 30000 });
   await p.evaluate(() => document.fonts.ready);
   await p.mouse.move(0, 0);
-  await p.screenshot({ path: join(salida, "parrilla-tv.png") });
+  await p.screenshot({
+    path: join(salida, "parrilla-tv.png"),
+    animations: "disabled",
+  });
   const tocar = async (nombre: string) =>
     p
       .getByRole("button", { name: nombre, exact: true })

@@ -1,237 +1,657 @@
+/* Emisión en directo. Las vistas del archivo mantienen sus propios estilos. */
 .simulador {
-  --panel: #1b3133;
-  --separador: #385053;
-  --suave: #b3c8c3;
-  --cielo: #8bddde;
-  --ambar: #ffc272;
+  --tinta: #2d2032;
+  --papel: #fcfbf9;
+  --fondo: #eeebed;
+  --borde: #d8d2d8;
+  --gris: #675d6b;
+  --cereza: #b61849;
+  --uva: #69489d;
+  --oro: #ffbf38;
+  --calle: clamp(12px, 1.35vw, 26px);
+  --margen: clamp(14px, 2.25vw, 48px);
+  --alto-firma: clamp(74px, 10.5svh, 115px);
+  --radio: 14px;
+  min-height: 100svh;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
 }
-.simulador .entrada-parque,
-.simulador .cine[data-cargando][data-vista="tv"] {
-  background: #213539 url("/vistas/parrilla-tv.jpg") center / cover no-repeat;
+main.autodromo {
+  max-width: 1920px;
+  padding: 0 var(--margen) var(--margen);
 }
-.simulador .cine[data-vista="tv"] .televisor {
-  left: 1rem;
-  bottom: 0.8rem;
-}
-.camara-actual small {
-  color: var(--suave);
-  margin-right: 7px;
-}
-.camara-actual b {
-  display: inline-block;
-  background: #233b3f;
-  border: 1px solid #526c67;
-  border-radius: 4px;
-  padding: 0.2rem 0.4rem;
+.simulador [role="alert"] {
+  color: var(--cereza);
+  padding-block: 12px;
   font-weight: 600;
 }
-.titulo-direccion {
+.simulador button {
+  transition:
+    background 0.18s,
+    color 0.18s,
+    transform 0.14s;
+}
+.simulador button:active:enabled {
+  transform: scale(0.96);
+}
+.simulador :focus-visible {
+  outline: 3px solid var(--cereza);
+  outline-offset: -3px;
+}
+.simulador svg {
+  flex-shrink: 0;
+}
+.identidad {
+  height: var(--alto-firma);
   display: flex;
   align-items: center;
-  gap: 0.52rem;
-  font: 700 clamp(1.13rem, 1.4vw, 1.45rem) var(--display);
-  padding: 0.66rem 0.82rem;
-  border-bottom: 1px solid #51675e;
+  gap: clamp(20px, 2vw, 36px);
 }
-.titulo-direccion i {
-  width: 0.8rem;
-  height: 0.75rem;
-  background: repeating-linear-gradient(
-    0deg,
-    #b9cdab 0 2px,
-    transparent 2px 4px
-  );
-  transform: skewX(-12deg);
+.firma {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 italic clamp(26px, 2.45vw, 46px) / 1 var(--display);
+  letter-spacing: -0.04em;
 }
-.aviso-pista {
-  color: var(--ambar);
+.firma svg {
+  width: 1.8em;
 }
-.aviso-pista[data-tipo="averia"] {
-  color: var(--cielo);
+.firma span {
+  transform: skew(-5deg);
+  padding-bottom: 0.08em;
 }
-@media (min-width: 761px) {
-  .simulador .cine .televisor {
-    left: 22%;
-    bottom: 12px;
+.identidad h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  padding-left: clamp(20px, 2vw, 36px);
+  border-left: 1px solid #beb4be;
+  font: 700 clamp(25px, 2.3vw, 44px) / 1.06 var(--display);
+  letter-spacing: -0.02em;
+}
+.identidad h1 span {
+  color: var(--gris);
+  font-weight: 600;
+}
+.identidad .bandera-italia {
+  height: 0.62em;
+  width: 0.92em;
+  border-radius: 2px;
+  margin-right: 0.12em;
+}
+.sede {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-left: auto;
+  text-align: right;
+  line-height: 1.05;
+}
+.sede b {
+  display: block;
+  font: 700 1.48rem/1.2 var(--display);
+}
+.sede small {
+  font-weight: 600;
+  color: var(--gris);
+}
+.sede svg {
+  width: clamp(74px, 6vw, 104px);
+  transform: rotate(-13deg);
+}
+.sede path:first-child {
+  stroke-dasharray: 300;
+  animation: trazar 1.15s ease-out;
+}
+@keyframes trazar {
+  from {
+    stroke-dashoffset: 300;
   }
 }
-.simulador .cab-interior {
-  display: flex;
-  flex-flow: row nowrap;
-  align-items: center;
-  justify-content: space-between;
+/* El visor y la mesa de controles comparten la columna central. */
+.emision,
+.simulador .entrada-parque {
+  height: clamp(
+    584px,
+    calc(100svh - var(--alto-firma) - var(--margen)),
+    1080px
+  );
 }
-.sesion {
-  font: 600 1rem var(--display);
-  color: #e2ecde;
-  letter-spacing: 0.025em;
-}
-.sesion span {
-  color: var(--suave);
-  padding-left: 12px;
-}
-.simulador .puesto-mando {
-  --altura: clamp(470px, calc(100svh - 265px), 880px);
-}
-.simulador .mandos-directo {
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 12px;
-  min-height: 50px;
-}
-.simulador .mandos-directo .arrancar {
-  white-space: nowrap;
-}
-.simulador .sucesos h2 {
-  font: 600 0.92rem var(--display);
-  letter-spacing: 0.095em;
-  text-transform: uppercase;
-}
-.camara-actual {
-  font: 600 0.98rem var(--display);
-  color: #f4f6ed;
-  order: 1;
-}
-.repetir-demo,
-.cambiar-camara {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: #223a3e;
-  color: #f0f5ed;
-  border: 1px solid #56716c;
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: 0.88rem;
-  order: 2;
-}
-.repetir-demo {
-  order: 0;
-}
-.velocidad {
-  order: 3;
-  margin-left: auto;
-  display: flex;
-  background: #0e2023;
-  padding: 3px;
-  border-radius: 7px;
-}
-.velocidad button {
-  background: transparent;
-  color: var(--suave);
-  font: 600 1rem var(--display);
-  padding: 0;
-  width: 46px;
-  min-height: 30px;
-}
-.velocidad button[aria-pressed="true"] {
-  background: #365154;
-  color: white;
-}
-.simulador .directo-grid {
-  grid-template-columns: clamp(120px, 11vw, 172px) minmax(0, 1fr) clamp(
-      240px,
-      19vw,
-      285px
+.emision {
+  display: grid;
+  column-gap: var(--calle);
+  grid-template-columns: clamp(166px, 14.5vw, 262px) minmax(0, 1fr) clamp(
+      236px,
+      19.5vw,
+      352px
     );
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas: "torre tv datos" "torre reloj datos" "torre botones datos";
 }
-.simulador .torre button small[data-estado="RET"] {
-  color: var(--ambar);
+.parque {
+  display: contents;
 }
-.simulador .superficie-tv {
-  background: #f7c657;
-  color: #30280a;
+.simulador .entrada-parque,
+.emision .cine[data-cargando][data-vista="tv"] {
+  background: var(--tinta) url("/vistas/parrilla-tv.jpg") center/cover no-repeat;
 }
-.simulador .bandera-tv {
+.simulador .entrada-parque {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radio);
+}
+.emision .cine {
+  grid-area: tv;
+  height: 100%;
+  min-width: 0;
+  border-radius: var(--radio) var(--radio) 0 0;
+  background: var(--tinta);
+  isolation: isolate;
+}
+.emision .cine:fullscreen {
+  border-radius: 0;
+}
+.emision .cine[data-cargando][data-vista="mapa"] {
+  background-image: url("/vistas/parque-horizontal.webp");
+  background-size: cover;
+}
+.emision .cine .credito-mapa {
+  background: #1f1923aa;
+}
+.emision .cine .lienzo:focus-visible {
+  outline-color: var(--oro);
+}
+.corte-tv {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  animation: corte 0.38s ease-out both;
+  background: var(--oro);
+}
+@keyframes corte {
+  from {
+    clip-path: polygon(-30% 0, 0 0, -20% 100%, -50% 100%);
+  }
+  to {
+    clip-path: polygon(125% 0, 150% 0, 130% 100%, 105% 100%);
+  }
+}
+.cabina-tv,
+.ampliar-tv,
+.emision .superficie-tv {
+  position: absolute;
+  top: 16px;
+}
+.cabina-tv {
+  left: 16px;
+  pointer-events: none;
+}
+.ampliar-tv,
+.emision .botonera-mapa,
+.emision .cine .televisor,
+.estado-tv,
+.aviso-pista,
+.emision .superficie-tv {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #251b2df2;
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font: 600 1rem/1 var(--body);
+  letter-spacing: 0;
+}
+.ampliar-tv {
+  right: 16px;
+  padding: 8px;
+}
+.emision .estado-tv i {
+  width: 9px;
+  height: 9px;
+  background: var(--oro);
+  border-radius: 50%;
+}
+.estado-tv[data-marcha="true"] i {
+  background: #fe426a;
+  animation: en-vivo 1.6s ease-out infinite;
+}
+@keyframes en-vivo {
+  from {
+    box-shadow: 0 0 0 0 #fe426a99;
+  }
+  to {
+    box-shadow: 0 0 0 6px #fe426a00;
+  }
+}
+.emision .aviso-pista {
+  font: 700 1.23rem/1 var(--display);
+  background: var(--cereza);
+  animation: aparecer 0.32s both;
+}
+.aviso-pista[data-tipo="averia"] {
+  background: var(--uva);
+}
+.emision .superficie-tv {
+  right: 64px;
+  background: var(--oro);
+  color: var(--tinta);
+}
+.emision .bandera-tv {
   color: inherit;
   padding: 0;
   margin: 0;
 }
-
+.emision [data-vista="mapa"] .superficie-tv {
+  right: 16px;
+}
+.emision .botonera-mapa {
+  gap: 1px;
+  padding: 3px;
+}
+.emision .botonera-mapa button:hover:enabled,
+.emision .ampliar-tv:hover {
+  background: var(--uva);
+}
+.emision .botonera-mapa output {
+  color: white;
+}
+.emision .cine .televisor {
+  position: absolute;
+  left: 16px;
+  bottom: 18px;
+  top: auto;
+  padding: 0 14px 0 0;
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  font-size: 0.95rem;
+}
+.emision .televisor strong {
+  background: var(--oro);
+  color: var(--tinta);
+  padding: 10px 12px;
+  font: 700 1.28rem/1 var(--display);
+}
+.televisor svg {
+  margin-left: 4px;
+  width: 16px;
+  color: var(--oro);
+}
+.emision .cine:has(.inset-salida.visible) .cabina-tv {
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Dejar libre la Parabólica en la esquina inferior izquierda. */
+.emision .cine[data-vista="mapa"] .televisor {
+  left: auto;
+  right: clamp(275px, 22vw, 320px);
+  bottom: 26px;
+}
+/* Cronometraje y mandos */
+.cronometraje,
+.consola {
+  background: var(--tinta);
+  color: var(--papel);
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.2vw, 24px);
+  padding-inline: clamp(12px, 1.55vw, 34px);
+}
+.cronometraje {
+  grid-area: reloj;
+  padding-block: clamp(10px, 1.6svh, 20px) 0;
+}
+.numero-vuelta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 600 1.18rem/1 var(--display);
+}
+.numero-vuelta b {
+  font-size: 1.6em;
+  color: var(--oro);
+  animation: entrada-numero 0.24s both;
+}
+.numero-vuelta i {
+  font-style: normal;
+  color: #cfc7d1;
+}
+.vueltas {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  transform: skewX(-14deg);
+}
+.vueltas i {
+  flex: 1;
+  height: 12px;
+  background: #615366;
+  transition: background 0.25s;
+}
+.vueltas i[data-hecha="true"] {
+  background: var(--oro);
+}
+.ritmo-piloto {
+  color: #d8cddc;
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+.ritmo-piloto b {
+  display: inline-block;
+  text-align: right;
+  color: white;
+  min-width: 4.6em;
+}
+.consola {
+  grid-area: botones;
+  border-radius: 0 0 var(--radio) var(--radio);
+  padding-block: clamp(12px, 1.9svh, 26px) clamp(14px, 2.25svh, 29px);
+  gap: 10px;
+  container-type: inline-size;
+}
+.consola button,
+.camara-actual,
+.velocidad {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+.consola button {
+  background: #47394e;
+  color: white;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 8px;
+}
+.consola button:hover:enabled {
+  background: #65506d;
+  filter: none;
+}
+.consola .arrancar {
+  background: var(--oro);
+  color: #261926;
+  font-size: 1.1rem;
+  padding-inline: 18px;
+}
+.consola .arrancar:hover:enabled {
+  background: #ffd476;
+}
+.consola .repetir-demo {
+  padding-inline: 11px;
+}
+.consola .repetir-demo:hover svg {
+  transform: rotate(-45deg);
+}
+.consola svg {
+  transition: transform 0.2s;
+}
+.consola .camara-actual {
+  margin-left: 10px;
+  color: #e2dce6;
+  font-size: 0.94rem;
+}
+.consola .camara-actual b {
+  font-weight: 600;
+}
+.velocidad {
+  order: 1;
+  margin-left: auto;
+  gap: 3px;
+}
+.velocidad svg {
+  margin-right: 7px;
+  color: #d8cddc;
+}
+.velocidad button {
+  min-height: 38px;
+  min-width: 42px;
+  padding: 6px;
+  background: transparent;
+  color: #ded4e2;
+}
+.velocidad button[aria-pressed="true"] {
+  background: var(--papel);
+  color: var(--tinta);
+}
+.consola :focus-visible,
+.cine :focus-visible {
+  outline-color: var(--oro);
+  outline-offset: 1px;
+}
+@container (max-width:780px) {
+  .consola .camara-actual {
+    display: none;
+  }
+}
+@container (max-width:590px) {
+  .consola .velocidad svg {
+    display: none;
+  }
+  .consola button {
+    font-size: 0.95rem;
+    padding-inline: 9px;
+    gap: 5px;
+  }
+  .velocidad button {
+    min-width: 32px;
+    padding-inline: 4px;
+  }
+}
+@container (max-width:512px) {
+  .consola .cambiar-camara {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@container (max-width:430px) {
+  .consola .arrancar {
+    font: 700 1.05rem/1 var(--display);
+    padding-inline: 5px;
+    min-width: 0;
+  }
+  .consola .arrancar svg {
+    display: none;
+  }
+}
+@container (max-width:302px) {
+  .consola .arrancar {
+    font-size: 0.91rem;
+  }
+}
+/* Torre de tiempos */
+.emision .torre {
+  grid-area: torre;
+  border: 0;
+  border-radius: var(--radio);
+  height: 100%;
+  overflow: hidden;
+  background: var(--papel);
+}
+.emision .titulo-torre {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--borde);
+  font: 700 1.35rem var(--display);
+  padding: clamp(10px, 1.7svh, 20px) 14px;
+}
+.emision .titulo-torre svg {
+  color: var(--cereza);
+}
+.emision .titulo-torre small {
+  white-space: nowrap;
+  margin-left: auto;
+  color: var(--gris);
+  font: 600 0.74rem var(--display);
+  letter-spacing: 0.045em;
+}
+.emision .torre ol {
+  flex-direction: column;
+  flex: 1;
+  overflow: auto;
+}
+.emision .torre li {
+  flex: 1;
+  min-height: 24px;
+}
+.emision .torre button {
+  grid-template-columns: 2ch 1fr 28% 2.7em;
+  gap: 6px;
+  color: var(--tinta);
+  padding: 0 clamp(9px, 1vw, 20px);
+  border-bottom: 1px solid #eae6ea;
+}
+.emision .torre button b {
+  letter-spacing: 0.02em;
+  font-size: clamp(1rem, 2svh, 1.35rem);
+  grid-area: 1/2;
+}
+.emision .torre button span,
+.emision .torre button small {
+  font-size: clamp(0.86rem, 1.65svh, 1.1rem);
+  color: var(--gris);
+  font-weight: 600;
+}
+.emision .torre button small {
+  display: block;
+  text-align: right;
+}
+.emision .torre button:not(.seleccionado) small[data-estado="RET"] {
+  color: var(--cereza);
+}
+.monoplaza {
+  width: 100%;
+  max-height: 18px;
+  transition: transform 0.24s;
+}
+.emision .torre button:hover {
+  background: #f5e5eb;
+  filter: none;
+}
+.emision .torre button:hover .monoplaza {
+  transform: translateX(4px);
+}
+.emision .torre button.seleccionado {
+  background: var(--tinta);
+  color: white;
+  box-shadow: inset 5px 0 var(--oro);
+}
+.emision .torre .seleccionado span,
+.emision .torre .seleccionado small {
+  color: var(--oro);
+}
+.emision .torre button:focus-visible {
+  outline-offset: -3px;
+}
+/* Procesos estocásticos y bitácora */
 .modelos {
-  height: var(--altura);
-  grid-area: control;
-  min-width: 0;
+  grid-area: datos;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
-  border-left: 1px solid var(--separador);
+  min-height: 0;
+  overflow: hidden;
+  background: var(--papel);
+  border-radius: var(--radio);
+  --espacio: clamp(16px, 1.6vw, 28px);
 }
 .proceso,
 .sucesos {
-  padding: clamp(14px, 2.5vh, 29px) clamp(14px, 1.4vw, 25px);
+  padding: clamp(14px, 2.7svh, 36px) var(--espacio);
 }
 .proceso {
-  border-bottom: 1px solid var(--separador);
-  --tono: var(--ambar);
+  --acento: var(--cereza);
+  border-bottom: 1px solid var(--borde);
 }
 .markov {
-  --tono: var(--cielo);
+  --acento: var(--uva);
 }
-.proceso h2 {
+.modelos h2 {
   display: flex;
   align-items: center;
-  gap: 9px;
-  color: var(--tono);
-  font: 600 1.28rem var(--display);
-  margin: 0;
+  gap: 10px;
+  font: 700 clamp(1.35rem, 2.6svh, 1.85rem) / 1.05 var(--display);
 }
-.proceso h2 span {
-  font: 600 1.1rem var(--body);
-  width: 26px;
-  height: 26px;
-  line-height: 25px;
-  text-align: center;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--tono) 12%, transparent);
+.modelos h2 svg {
+  color: var(--acento);
+  width: 22px;
+  height: 22px;
 }
 .dato {
   display: flex;
   align-items: baseline;
   gap: 9px;
-  font-size: 1.05rem;
+  font-size: 1.15rem;
   font-weight: 600;
-  margin: 6px 0 8px;
+  margin: clamp(7px, 1.35svh, 18px) 0 9px;
 }
 .dato b {
-  font: 700 clamp(2.15rem, 5vh, 3.7rem) / 1 var(--display);
-  font-variant-numeric: tabular-nums;
+  font: 700 clamp(2.7rem, 6.8svh, 5.2rem) / 0.95 var(--display);
+  color: var(--acento);
+  animation: entrada-numero 0.3s both;
 }
 .modelos p,
 .desglose,
 .transicion {
-  font-size: clamp(0.85rem, 1.02vw, 1.04rem);
+  font-size: clamp(0.89rem, 1.1vw, 1.12rem);
   line-height: 1.45;
-  color: var(--suave);
+  font-weight: 600;
+  color: var(--gris);
 }
-.modelos strong,
-.desglose b {
-  color: white;
+.modelos strong {
+  color: var(--tinta);
 }
 .desglose,
 .transicion {
-  margin-top: 12px;
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #e6f0ea;
-  font-weight: 600;
+  margin-top: clamp(12px, 2svh, 24px);
 }
 .desglose span {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
-.desglose span + span {
-  border-left: 1px solid #456166;
-  padding-left: 14px;
+.desglose span::before {
+  content: "";
+  height: 10px;
+  width: 10px;
+  background: var(--oro);
+  transform: skew(-12deg);
+}
+.desglose span + span::before {
+  background: var(--cereza);
 }
 .desglose b {
-  color: var(--tono);
+  color: var(--tinta);
+}
+.transicion {
+  gap: 8px;
+  font-size: clamp(0.8rem, 1vw, 1rem);
+}
+.transicion svg {
+  flex: 1;
+  min-width: 12px;
+  max-width: 38px;
 }
 .transicion span {
-  color: var(--tono);
+  border-radius: 5px;
+  padding: 4px 8px;
+  background: #efebf0;
+  transition:
+    background 0.25s,
+    color 0.25s;
+}
+.transicion span[data-activo="true"] {
+  background: var(--uva);
+  color: white;
 }
 .sucesos {
   min-height: 0;
@@ -240,10 +660,13 @@
   padding-bottom: 8px;
 }
 .sucesos h2 {
-  margin: 0 0 14px;
+  font-size: clamp(1.26rem, 2.45svh, 1.65rem);
+}
+.sucesos p,
+.sucesos ol {
+  margin: 14px 0 0;
 }
 .sucesos ol {
-  margin: 0;
   list-style: none;
   padding: 0;
   overflow: auto;
@@ -252,320 +675,383 @@
 .sucesos li {
   display: flex;
   gap: 14px;
-  padding: 10px 0;
-  border-top: 1px solid var(--separador);
-  font-size: 0.92rem;
+  align-items: baseline;
+  padding-block: 10px;
   font-weight: 600;
   line-height: 1.25;
+  border-top: 1px solid var(--borde);
+  animation: aparecer 0.3s both;
 }
 .sucesos time {
-  font: 600 0.9rem var(--display);
-  font-variant-numeric: tabular-nums;
-  color: var(--suave);
+  font: 600 1rem var(--display);
+  color: var(--gris);
 }
 .sucesos small {
   display: block;
-  color: var(--ambar);
-  margin-bottom: 4px;
-  text-transform: uppercase;
-  font: 600 0.7rem var(--body);
-  letter-spacing: 0.09em;
+  color: var(--cereza);
+  font-weight: 700;
+  margin-bottom: 2px;
 }
-.sucesos li[data-tipo="averia"] small {
-  color: var(--cielo);
+.sucesos [data-tipo="averia"] small {
+  color: var(--uva);
 }
-.simulador [role="alert"] {
-  color: #922507;
-  padding: 12px 0;
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
 }
-@media (min-width: 951px) and (max-height: 850px) {
-  .simulador .cab-interior {
-    height: 42px;
+@keyframes entrada-numero {
+  from {
+    opacity: 0.5;
+    transform: translateY(0.14em);
   }
-  .simulador .gran-premio {
-    padding-block: 8px;
-    gap: 8px;
+}
+@media (max-height: 790px) and (min-width: 981px) {
+  .proceso,
+  .sucesos {
+    padding-block: 13px;
   }
-  .simulador .cab-gp h1 {
-    font-size: 2rem;
+  .dato {
+    margin: 8px 0 5px;
   }
-  .simulador .directo-barra {
-    padding-block: 7px;
+  .dato b {
+    font-size: 2.7rem;
   }
-  .simulador .puesto-mando {
-    --altura: max(458px, calc(100svh - 210px));
+  .desglose,
+  .transicion,
+  .sucesos ol {
+    margin-top: 9px;
   }
   .sucesos li {
     padding-block: 6px;
+    font-size: 0.92rem;
   }
-  .sucesos h2 {
-    margin-bottom: 6px;
-  }
-  .proceso,
-  .sucesos {
-    padding-block: 11px;
-  }
-  .proceso h2 {
-    font-size: 1.15rem;
-  }
-  .dato {
-    margin: 4px 0;
-  }
-  .desglose,
-  .transicion {
-    margin-top: 6px;
-  }
-  .simulador .titulo-torre {
-    padding-block: 8px;
-  }
-  .simulador .telemetria-vivo {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 6px 10px;
-  }
-  .simulador .telemetria-vivo b {
-    font-size: 1.28rem;
-    margin: 0;
-  }
-  .simulador .telemetria-vivo em {
-    font-size: 0.81rem;
-  }
-  .simulador .telemetria-vivo strong {
-    font-size: 0.94rem;
-  }
-  .simulador .telemetria-vivo small {
-    font-size: 0.6rem;
-  }
-  .titulo-direccion {
-    padding-block: 6px;
-  }
-  .modelos .proceso {
-    padding-block: 8px;
+  .emision .titulo-torre {
+    padding-block: 9px;
   }
 }
-@media (max-width: 950px) {
-  .simulador .telemetria-vivo,
-  .titulo-direccion {
+@media (max-width: 1310px) {
+  .emision .titulo-torre {
+    gap: 5px;
+    padding-inline: 10px;
+    font-size: 1.18rem;
+  }
+}
+@media (max-width: 1160px) {
+  .emision .titulo-torre {
+    padding-inline: 10px;
+    font-size: 1.13rem;
+  }
+  .emision .titulo-torre svg {
+    width: 16px;
+  }
+  .vueltas {
+    gap: 2px;
+  }
+  .emision .cine[data-vista="mapa"] .televisor {
+    right: 12px;
+    bottom: 74px;
+  }
+  .ritmo-piloto {
     display: none;
   }
-  .simulador .puesto-mando {
-    display: flex;
-    flex-direction: column;
-    --altura: clamp(400px, 57svh, 670px);
-  }
-  .simulador .directo-grid {
-    display: grid;
-    grid-template-columns: 138px minmax(0, 1fr);
-    grid-template-areas: "tiempos pista" "control control";
-  }
-  .simulador .torre {
-    grid-area: tiempos;
-    height: var(--altura);
-  }
-  .simulador .titulo-torre {
-    display: flex;
-    padding: 8px;
-  }
-  .simulador .torre button {
-    min-height: 0;
-  }
-  .simulador .cine {
-    grid-area: pista;
-    height: var(--altura);
+}
+@media (max-width: 980px) {
+  .emision {
+    height: auto;
+    grid-template-columns: 166px minmax(0, 1fr);
+    grid-template-areas: "torre tv" "torre reloj" "torre botones" "datos datos";
+    grid-template-rows: clamp(435px, 52svh, 670px) auto auto auto;
   }
   .modelos {
+    margin-top: var(--calle);
     display: grid;
-    height: auto;
-    grid-template-columns: 1fr 1fr 1.12fr;
-    border: 0;
-    border-top: 1px solid var(--separador);
+    grid-template-columns: 1fr 1fr 1.15fr;
   }
   .proceso,
   .sucesos {
     padding: 16px;
-    border: 0;
   }
   .proceso {
-    border-right: 1px solid var(--separador);
+    border-bottom: 0;
+    border-right: 1px solid var(--borde);
+  }
+  .dato b {
+    font-size: 2.65rem;
   }
   .sucesos ol {
-    max-height: 145px;
+    max-height: 165px;
   }
-  .simulador .mandos-directo {
+  .emision .torre li {
+    min-height: 23px;
+  }
+  .emision .torre button b {
+    font-size: 1rem;
+  }
+  .emision .torre button span,
+  .emision .torre button small {
+    font-size: 0.86rem;
+  }
+  .sede svg {
+    width: 60px;
+  }
+  .sede {
     gap: 10px;
-    padding: 10px;
   }
-  .simulador .mandos-directo .arrancar {
-    min-width: 130px;
+  .emision .cine:has(.inset-salida.visible) .cabina-tv {
+    left: 16px;
+    transform: none;
   }
-  .simulador .torre ol {
-    flex-direction: column;
-    overflow: auto;
-  }
-  .simulador .torre li {
-    height: auto;
-    flex: 1;
-  }
-  .simulador .torre button {
-    grid-template-columns: 2ch 3px 1fr auto;
-    gap: 6px;
-    padding-inline: 8px;
-  }
-  .simulador .torre button small {
-    display: block;
+  .emision .cine .inset-salida.visible {
+    visibility: hidden;
   }
 }
 @media (max-width: 760px) {
-  .simulador .cab-interior {
-    height: 45px;
-    min-height: 0;
-    padding-block: 4px;
+  .simulador {
+    --margen: 10px;
+    --radio: 10px;
+    --alto-firma: 68px;
   }
-  .simulador .marca {
-    font-size: 1.4rem;
-    gap: 7px;
+  .identidad {
+    gap: 12px;
   }
-  .simulador .sesion {
-    font-size: 0.83rem;
+  .identidad h1 {
+    font-size: clamp(1.1rem, 4.5vw, 1.5rem);
+    padding-left: 12px;
   }
-  .simulador .sesion span,
-  .camara-actual,
-  .repetir-demo span {
+  .firma {
+    font-size: clamp(1.24rem, 5vw, 1.56rem);
+    gap: 3px;
+  }
+  .sede {
     display: none;
   }
-  .simulador .gran-premio {
-    padding-block: 8px;
-    gap: 8px;
+  .emision {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(278px, 41svh, 540px) auto auto auto auto;
+    grid-template-areas: "tv" "reloj" "botones" "torre" "datos";
   }
-  .simulador .cab-gp h1 {
-    font-size: 1.56rem;
-    gap: 5px;
+  .emision .torre {
+    margin-top: 10px;
+    height: 48px;
   }
-  .simulador .puesto-mando {
-    display: flex;
-    flex-direction: column;
-  }
-  .simulador .directo-barra {
-    gap: 6px;
-    padding-inline: 8px;
-  }
-  .simulador .directo-barra:has(.aviso-pista) > span {
+  .emision .titulo-torre,
+  .emision .torre button small,
+  .monoplaza {
     display: none;
   }
-  .simulador .directo-barra .aviso-pista {
-    font-size: 1.02rem;
-  }
-  .simulador .numero-vuelta {
-    font-size: 0.85rem;
-  }
-  .repetir-demo {
-    padding: 2px;
-    width: 28px;
-    font-size: 1.15rem;
-  }
-  .simulador .mandos-directo {
-    justify-content: space-between;
-    gap: 5px;
-    padding: 6px;
-  }
-  .simulador .mandos-directo .arrancar {
-    font-size: 0.95rem;
-    padding: 6px;
-    min-width: 114px;
-    gap: 6px;
-  }
-  .simulador .cambiar-camara {
-    padding: 0;
-    width: 30px;
-    font-size: 0 !important;
-    gap: 0;
-  }
-  .simulador .velocidad button {
-    width: 33px;
-  }
-  .simulador .directo-grid {
-    display: flex;
-    flex-direction: column;
-  }
-  .simulador .cine {
-    height: clamp(310px, 46svh, 520px);
-  }
-  .simulador .torre {
-    height: 42px;
-  }
-  .simulador .titulo-torre {
-    display: none;
-  }
-  .simulador .torre ol {
+  .emision .torre ol {
     flex-direction: row;
+    scrollbar-width: thin;
   }
-  .simulador .torre li {
-    flex: 0 0 75px;
+  .emision .torre li {
+    flex: 0 0 73px;
+    min-height: 38px;
   }
-  .simulador .torre button small {
-    display: none;
+  .emision .torre button {
+    grid-template-columns: 2ch 1fr;
+    padding-inline: 10px;
+    gap: 6px;
   }
-  .simulador .torre button {
-    grid-template-columns: 2ch 3px 1fr;
+  .emision .torre button.seleccionado {
+    box-shadow: inset 0 -4px var(--oro);
   }
-  .simulador .botonera-mapa button {
-    width: 28px;
+  .emision .cine .televisor,
+  .emision .cine[data-vista="mapa"] .televisor {
+    left: 9px;
+    bottom: 25px;
+    font-size: 0.82rem;
+    min-height: 30px;
+    gap: 6px;
   }
-  .simulador .cine[data-vista] .televisor {
-    font-size: 0.81rem;
-    bottom: auto;
-    left: 10px;
-    top: 10px;
-    right: auto;
+  .emision .cine[data-vista="mapa"] .televisor {
+    left: auto;
+    right: 9px;
+    bottom: 78px;
   }
-  .simulador .superficie-tv {
-    top: 10px;
-    right: 8px;
+  .emision .televisor strong {
+    padding: 8px;
+    font-size: 1rem;
+  }
+  .emision .cine .cabina-tv {
+    left: 9px;
+    top: 9px;
+  }
+  .ampliar-tv,
+  .estado-tv,
+  .emision .aviso-pista,
+  .emision .superficie-tv {
+    min-height: 32px;
+    font-size: 0.9rem;
+    padding: 5px 9px;
+    gap: 6px;
+  }
+  .ampliar-tv,
+  .emision .superficie-tv {
+    top: 9px;
+    right: 9px;
+  }
+  .emision .superficie-tv,
+  .emision [data-vista="mapa"] .superficie-tv {
+    top: 46px;
+  }
+  .emision .cine .botonera-mapa button {
+    width: 34px;
+  }
+  .consola,
+  .cronometraje {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+  .consola {
+    padding-block: 10px;
+  }
+  .cronometraje {
+    gap: 12px;
+    padding-top: 10px;
+  }
+  .numero-vuelta {
+    font-size: 1rem;
+  }
+  .vueltas i {
+    height: 9px;
   }
   .modelos {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 10px;
   }
   .proceso,
   .sucesos {
-    padding: 12px;
+    padding: 13px;
   }
-  .proceso p,
+  .markov {
+    border: 0;
+  }
+  .dato {
+    font-size: 1rem;
+    gap: 6px;
+  }
+  .modelos p,
   .desglose,
   .transicion {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
   }
   .desglose,
   .desglose span,
   .transicion {
     gap: 5px;
-    flex-wrap: wrap;
   }
-  .desglose span + span {
-    padding-left: 6px;
+  .desglose,
+  .transicion {
+    margin-top: 10px;
+  }
+  .transicion span {
+    padding-inline: 4px;
   }
   .sucesos {
     grid-column: 1/-1;
-    border-top: 1px solid var(--separador);
-  }
-  .dato {
-    font-size: 0.94rem;
-    margin-block: 4px;
-  }
-  .dato b {
-    font-size: 2rem;
+    border-top: 1px solid var(--borde);
   }
 }
-@media (max-width: 360px) {
-  .simulador .directo-barra > span {
+@media (max-width: 520px) {
+  .identidad h1 span {
     display: none;
   }
-  .simulador .velocidad button {
-    width: 27px;
+  .identidad h1 {
+    margin-left: auto;
+    border: 0;
+    padding: 0;
   }
-  .simulador .mandos-directo .arrancar {
-    min-width: 0;
+  .consola .arrancar {
     flex: 1;
+  }
+  .velocidad {
+    gap: 0;
+  }
+  .consola .repetir-demo,
+  .consola .cambiar-camara {
+    padding-inline: 7px;
+  }
+  .emision .torre button span {
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 385px) {
+  .consola button {
+    padding-inline: 4px;
+  }
+  .consola .arrancar svg,
+  .identidad .bandera-italia,
+  .desglose span:before {
+    display: none;
+  }
+  .velocidad button {
+    min-width: 27px;
+  }
+  .proceso {
+    padding: 10px 7px;
+  }
+  .transicion span {
+    padding-inline: 0;
+    background: transparent;
+  }
+  .transicion span[data-activo="true"] {
+    color: var(--uva);
+    background: transparent;
+    font-weight: 700;
+  }
+  .transicion {
+    font-size: 0.73rem;
+  }
+  .vueltas {
+    gap: 1px;
+  }
+}
+.sin-eventos {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-block: 10px 20px;
+}
+.sin-eventos p {
+  margin: 12px 0 0;
+}
+.semaforo {
+  width: 100%;
+  height: clamp(42px, 7svh, 80px);
+}
+.semaforo circle:last-child {
+  animation: encender 0.25s ease-out backwards;
+}
+@keyframes encender {
+  from {
+    fill: #5d5062;
+  }
+}
+@media (max-width: 760px) {
+  .sin-eventos {
+    flex-direction: row;
+    justify-content: start;
+    gap: 12px;
+    padding-bottom: 0;
+  }
+  .sin-eventos p {
+    margin: 0;
+  }
+  .semaforo {
+    height: 30px;
+    width: 106px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .simulador * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .corte-tv {
+    display: none;
   }
 }

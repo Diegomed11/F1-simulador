@@ -1,1 +1,1 @@
-"""Motor del simulador de estrategia de carrera PitWall."""
+"""Motor del simulador de estrategia de carrera F! simulador."""

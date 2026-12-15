@@ -136,7 +136,11 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
   await expect(page.locator(".cine .credito-mapa")).toBeVisible();
   await expect(page.locator(".cine .exploracion")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".titulo-direccion")).toBeHidden();
+  await expect(page).toHaveTitle(/F! simulador/);
+  await expect(page.getByRole("img", { name: "F! simulador" })).toBeVisible();
+  await expect(
+    page.getByText(/PitWall|Riesgo elevado|Semilla 1552/i),
+  ).toHaveCount(0);
   expect((await page.locator(".televisor").boundingBox())!.height).toBeLessThan(
     50,
   );
@@ -172,6 +176,17 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
     "Markov · Avería de PER",
   );
   await expect(page.locator(".markov")).toContainText("Retiro por avería");
+  // En pausa se añade el botón de repetición y el de salida ocupa más espacio.
+  for (const width of [320, 390, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    const consola = page.locator(".consola");
+    expect(
+      await consola.evaluate((e) => e.scrollWidth - e.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await expect(page.getByRole("button", { name: "64×" })).toBeInViewport({
+      ratio: 1,
+    });
+  }
   const tiempo = await page.locator(".televisor time").textContent();
   await page.reload();
   await expect(

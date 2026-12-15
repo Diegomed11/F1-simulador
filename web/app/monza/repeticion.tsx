@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Icono, Monoplaza } from "./graficos";
 import * as T from "three";
 import { aguaEnPista } from "./agua-visual";
 import { camarasPista } from "./camaras-pista";
@@ -1159,6 +1160,23 @@ export default function Repeticion({
         a.cruce - b.cruce ||
         a.cajon - b.cajon,
     );
+  // Mantener al piloto a la vista al entrar en la torre horizontal del móvil.
+  useLayoutEffect(() => {
+    if (!directo) return;
+    const movil = matchMedia("(max-width: 760px)");
+    const centrar = () => {
+      const ol = lista.current;
+      const fila = ol?.querySelector<HTMLButtonElement>(
+        "button.seleccionado",
+      )?.parentElement;
+      if (movil.matches && ol && fila)
+        ol.scrollLeft =
+          fila.offsetLeft - (ol.clientWidth - fila.offsetWidth) / 2;
+    };
+    centrar();
+    movil.addEventListener("change", centrar);
+    return () => movil.removeEventListener("change", centrar);
+  }, [piloto]);
   const firmaOrden = orden.map((f) => f.piloto).join("-");
   useLayoutEffect(() => {
     const listaActual = lista.current;
@@ -1208,7 +1226,8 @@ export default function Repeticion({
     // Una inversión entre dos líneas puede adelantar al coche que marcó el mejor parcial.
     return (diferencia >= 0 ? "+" : "−") + Math.abs(diferencia).toFixed(1);
   }
-  const superficie = ambiente?.[vueltaLider(ms) - 1]?.superficie ?? "seca";
+  const vuelta = vueltaLider(ms);
+  const superficie = ambiente?.[vuelta - 1]?.superficie ?? "seca";
   // Mantener el suceso a la vista unos segundos incluso a velocidad de exposición.
   const aviso =
     ms < fin &&
@@ -1218,41 +1237,61 @@ export default function Repeticion({
         a.reloj_ms <= ms &&
         ms - a.reloj_ms < 4000 * vel,
     );
-  const neutralizada =
-    ms > 0 && ms < fin && !!ambiente?.[vueltaLider(ms) - 1]?.graves;
+  const neutralizada = ms > 0 && ms < fin && !!ambiente?.[vuelta - 1]?.graves;
   return (
     <section
-      className={"repeticion puesto-mando" + (directo ? " transmision" : "")}
+      className={directo ? "puesto-mando emision" : "repeticion puesto-mando"}
       aria-label="Control de carrera en directo"
     >
-      <div className="directo-barra">
-        <div>
-          <span className={"testigo" + (marcha ? " encendido" : "")} />
-          {aviso ? (
-            <h2 className="aviso-pista" data-tipo={aviso.tipo}>
-              {aviso.tipo === "choque"
-                ? "Poisson · Choque de "
-                : "Markov · Avería de "}
-              {aviso.piloto}
-            </h2>
-          ) : (
-            <h2>Carrera en 3D</h2>
-          )}
+      {directo ? (
+        <div className="cronometraje">
+          <strong className="numero-vuelta">
+            Vuelta <b key={vuelta}>{String(vuelta).padStart(2, "0")}</b>{" "}
+            <i>/ 53</i>
+          </strong>
+          <div className="vueltas" aria-hidden="true">
+            {Array.from({ length: 53 }, (_, i) => (
+              <i key={i} data-hecha={i < vuelta} />
+            ))}
+          </div>
+          <span className="ritmo-piloto">
+            Última vuelta · {piloto}{" "}
+            <b>
+              {(() => {
+                const completados = pasos.slice(0, indice);
+                const ultimo = completados.findLast((x) => x.sector === 3);
+                const previo = completados.findLast(
+                  (x) =>
+                    x.sector === 3 && x.vuelta === (ultimo?.vuelta ?? 0) - 1,
+                );
+                return ultimo
+                  ? reloj(ultimo.reloj_ms - (previo?.reloj_ms ?? 0))
+                  : "—";
+              })()}
+            </b>
+          </span>
         </div>
-        <span>
-          {ms === 0
-            ? "PARRILLA DE SALIDA"
-            : ms >= fin
-              ? "BANDERA A CUADROS"
-              : marcha
-                ? "EN CARRERA"
-                : "EN PAUSA"}
-        </span>
-        <strong className="numero-vuelta">
-          VUELTA {String(vueltaLider(ms)).padStart(2, "0")} <i>/ 53</i>
-        </strong>
-      </div>
-      <div className="directo-grid">
+      ) : (
+        <div className="directo-barra">
+          <div>
+            <span className={"testigo" + (marcha ? " encendido" : "")} />
+            <h2>Carrera en 3D</h2>
+          </div>
+          <span>
+            {ms === 0
+              ? "PARRILLA DE SALIDA"
+              : ms >= fin
+                ? "BANDERA A CUADROS"
+                : marcha
+                  ? "EN CARRERA"
+                  : "EN PAUSA"}
+          </span>
+          <strong className="numero-vuelta">
+            VUELTA {String(vuelta).padStart(2, "0")} <i>/ 53</i>
+          </strong>
+        </div>
+      )}
+      <div className={directo ? "parque" : "directo-grid"}>
         <div
           className="vista-monza cine"
           data-ampliada={pantalla === "ampliada" || undefined}
@@ -1338,7 +1377,7 @@ export default function Repeticion({
                     disabled={escala >= 80}
                     onClick={() => mando.current?.ampliar(1.6)}
                   >
-                    +
+                    <Icono nombre={"acercar"} />
                   </button>
                   <output aria-label="Aumento del mapa">
                     {escala.toLocaleString("es-MX")}×
@@ -1350,7 +1389,7 @@ export default function Repeticion({
                     disabled={escala <= 1}
                     onClick={() => mando.current?.ampliar(1 / 1.6)}
                   >
-                    −
+                    <Icono nombre={"alejar"} />
                   </button>
                   <button
                     type="button"
@@ -1358,7 +1397,7 @@ export default function Repeticion({
                     title="Girar 15°"
                     onClick={() => mando.current?.girar(1)}
                   >
-                    ↻
+                    <Icono nombre={"girar"} />
                   </button>
                   <button
                     type="button"
@@ -1375,7 +1414,7 @@ export default function Repeticion({
                     title="Reencuadrar (Inicio)"
                     onClick={() => mando.current?.enfocar("Todo Monza")}
                   >
-                    ⌖
+                    <Icono nombre={"centrar"} />
                   </button>
                   <button
                     type="button"
@@ -1387,7 +1426,7 @@ export default function Repeticion({
                     title="Pantalla completa"
                     onClick={alternarPantalla}
                   >
-                    ⛶
+                    <Icono nombre={pantalla ? "reducir" : "ampliar"} />
                   </button>
                 </div>
               </div>
@@ -1404,17 +1443,66 @@ export default function Repeticion({
               )}
             </>
           )}
+          {directo && (
+            <>
+              <div className="corte-tv" key={vista} aria-hidden="true" />
+              {vista === "tv" && (
+                <button
+                  type="button"
+                  className="ampliar-tv"
+                  aria-label={
+                    pantalla
+                      ? "Salir de pantalla completa"
+                      : "Pantalla completa"
+                  }
+                  onClick={alternarPantalla}
+                >
+                  <Icono nombre={pantalla ? "reducir" : "ampliar"} />
+                </button>
+              )}
+              <div className="cabina-tv">
+                {aviso ? (
+                  <h2
+                    key={aviso.reloj_ms}
+                    className="aviso-pista"
+                    role="status"
+                    data-tipo={aviso.tipo}
+                  >
+                    <Icono
+                      nombre={aviso.tipo === "choque" ? "poisson" : "markov"}
+                    />
+                    {aviso.tipo === "choque"
+                      ? "Poisson · Choque de "
+                      : "Markov · Avería de "}
+                    {aviso.piloto}
+                  </h2>
+                ) : (
+                  <div className="estado-tv" data-marcha={marcha}>
+                    {ms >= fin ? <Icono nombre="bandera" /> : <i />}
+                    {ms === 0
+                      ? "Parrilla de salida"
+                      : ms >= fin
+                        ? "Bandera a cuadros"
+                        : marcha
+                          ? "En carrera"
+                          : "En pausa"}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
           <div className="televisor">
             {directo && camara === "tv" && enToma && enToma !== piloto ? (
               <>
-                <strong>TV · {enToma}</strong> · {piloto} {situacion}
+                <strong>TV · {enToma}</strong> {piloto} {situacion}
               </>
             ) : (
               <>
                 <strong>{piloto}</strong> {situacion}
               </>
             )}{" "}
-            · <time>{reloj(ms)}</time>
+            {directo ? <Icono nombre="reloj" /> : "· "}
+            <time>{reloj(ms)}</time>
           </div>
           {(neutralizada || !directo) && (
             <div className="superficie-tv">
@@ -1431,29 +1519,8 @@ export default function Repeticion({
           )}
         </div>
         <aside aria-label="Posiciones de los veinte coches" className="torre">
-          {directo && (
-            <div className="telemetria-vivo">
-              <small>VUELTA DEL LÍDER</small>
-              <b>
-                {vueltaLider(ms)} <em>/ 53</em>
-              </b>
-              <small>RITMO · {piloto}</small>
-              <strong>
-                {(() => {
-                  const completados = pasos.slice(0, indice);
-                  const ultimo = completados.findLast((x) => x.sector === 3);
-                  const previo = completados.findLast(
-                    (x) =>
-                      x.sector === 3 && x.vuelta === (ultimo?.vuelta ?? 0) - 1,
-                  );
-                  return ultimo
-                    ? reloj(ultimo.reloj_ms - (previo?.reloj_ms ?? 0))
-                    : "—";
-                })()}
-              </strong>
-            </div>
-          )}
           <div className="titulo-torre">
+            {directo && <Icono nombre="parrilla" />}
             {ms === 0 ? "Parrilla" : "Posiciones"}
             {ms === 0 || directo ? (
               <small>{ms === 0 ? "20 COCHES" : "AL LÍDER"}</small>
@@ -1489,9 +1556,13 @@ export default function Repeticion({
                       ? "NC"
                       : String(f.puestoFinal ?? i + 1).padStart(2, "0")}
                   </span>
-                  <i
-                    style={{ background: (paleta[f.equipo] ?? ["#fff"])[0] }}
-                  />
+                  {directo ? (
+                    <Monoplaza colores={paleta[f.equipo] ?? ["#fff", "#222"]} />
+                  ) : (
+                    <i
+                      style={{ background: (paleta[f.equipo] ?? ["#fff"])[0] }}
+                    />
+                  )}
                   <b>{f.piloto}</b>
                   <small
                     data-estado={f.estado}
@@ -1518,9 +1589,9 @@ export default function Repeticion({
             ))}
           </ol>
         </aside>
-        {directo?.panel(ms, vueltaLider(ms), piloto, ms >= fin)}
+        {directo?.panel(ms, vuelta, piloto, ms >= fin)}
       </div>
-      <div className="mandos mandos-directo">
+      <div className={directo ? "consola" : "mandos mandos-directo"}>
         <button
           className="arrancar"
           data-pausa={marcha}
@@ -1537,6 +1608,7 @@ export default function Repeticion({
             setMarcha(!marcha);
           }}
         >
+          {directo && <Icono nombre={marcha ? "pausa" : "iniciar"} />}
           {directo?.iniciando
             ? "Preparando salida…"
             : marcha
@@ -1564,7 +1636,7 @@ export default function Repeticion({
                   directo.iniciar(true);
                 }}
               >
-                ↺ <span>Repetir demo</span>
+                <Icono nombre="repetir" />
               </button>
             )}
             <div
@@ -1572,6 +1644,7 @@ export default function Repeticion({
               role="group"
               aria-label="Velocidad de simulación"
             >
+              <Icono nombre="velocidad" />
               {[1, 16, 64].map((n) => (
                 <button
                   type="button"
@@ -1584,7 +1657,7 @@ export default function Repeticion({
               ))}
             </div>
             <span className="camara-actual">
-              <small>Cámara</small>
+              <Icono nombre={vista === "mapa" ? "mapa" : "camara"} />
               <b>
                 {vista === "mapa" ? "Circuito completo" : "Cámara de pista"}
               </b>
@@ -1593,24 +1666,14 @@ export default function Repeticion({
               <button
                 type="button"
                 className="cambiar-camara"
+                title={vista === "mapa" ? "Cámara de pista" : "Ver circuito"}
                 aria-label={
                   vista === "mapa" ? "Cámara de pista" : "Ver circuito"
                 }
                 disabled={!tomas}
                 onClick={() => setCamara(camara === "mapa" ? "tv" : "mapa")}
               >
-                <svg
-                  width="17"
-                  height="17"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <rect x="2" y="6" width="13" height="12" rx="2" />
-                  <path d="m15 10 7-4v12l-7-4Z" />
-                </svg>
+                <Icono nombre={vista === "mapa" ? "camara" : "mapa"} />
                 {vista === "mapa" ? "Cámara de pista" : "Ver circuito"}
               </button>
             )}

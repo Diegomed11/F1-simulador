@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pedir } from "../pitwall";
+import { Icono, Identidad, Semaforo } from "./graficos";
 import Repeticion from "./repeticion";
 import type { Cruce, Inscrito } from "./trayectorias";
 import "./monza.css";
@@ -90,28 +91,33 @@ function Modelos({
   const eventos = avisos
     .filter((a) => ["incidente", "choque", "averia"].includes(a.tipo))
     .reverse();
+  const retirado = causa === "averia_mecanica";
+  const estado =
+    causa === "accidente"
+      ? "Retiro por choque"
+      : retirado
+        ? "Retiro por avería"
+        : resultado && resultado.pista_ms <= ms
+          ? "En meta"
+          : "Operativo";
   return (
     <aside className="modelos" aria-label="Procesos de la simulación">
-      <div className="titulo-direccion">
-        <i aria-hidden="true" />
-        Dirección de Carrera
-      </div>
       <div className="proceso poisson">
         <h2>
-          <span aria-hidden="true">λ</span> Poisson
+          <Icono nombre="poisson" /> Poisson
         </h2>
         <div className="dato">
-          <b>{leves + graves}</b>{" "}
+          <b key={leves + graves}>{leves + graves}</b>{" "}
           {leves + graves === 1 ? "incidente" : "incidentes"}
         </div>
         <p>
           {tasa == null ? (
-            "Se sortean los incidentes de cada vuelta."
+            "Incidentes por vuelta del líder"
           ) : (
             <>
               λ = {tasa} por vuelta del líder
               <br />
-              Media en 53 vueltas · {(53 * tasa).toFixed(2)}
+              Media por carrera <strong>{(53 * tasa).toFixed(2)}</strong>
             </>
           )}
         </p>
@@ -126,34 +132,45 @@ function Modelos({
       </div>
       <div className="proceso markov">
         <h2>
-          <span aria-hidden="true">→</span> Markov
+          <Icono nombre="markov" /> Markov
         </h2>
         <div className="dato">
-          <b>{averias}</b> {averias === 1 ? "avería" : "averías"}
+          <b key={averias}>{averias}</b> {averias === 1 ? "avería" : "averías"}
         </div>
         <p>
-          <strong>{piloto.piloto}</strong> ·{" "}
-          {causa === "accidente"
-            ? "Retiro por choque"
-            : causa === "averia_mecanica"
-              ? "Retiro por avería"
-              : resultado && resultado.pista_ms <= ms
-                ? "En meta"
-                : "Operativo"}
+          <strong>{piloto.piloto}</strong> · {estado}
         </p>
-        <p>Riesgo por vuelta · {riesgo}&nbsp;%</p>
+        <p>
+          Riesgo por vuelta <strong>{riesgo}&nbsp;%</strong>
+        </p>
         <div className="transicion">
-          Operativo <span>→</span> Retirado
+          <span data-activo={estado === "Operativo"}>Operativo</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 40 12"
+            stroke="currentColor"
+            fill="none"
+            strokeWidth="1.6"
+          >
+            <path d="M0 6h38m-6-5 6 5-6 5" />
+          </svg>
+          <span data-activo={retirado}>Retirado</span>
         </div>
       </div>
       <div className="sucesos" aria-live="polite">
-        <h2>{ganador ? "Ganador · " + ganador : "Eventos de carrera"}</h2>
+        <h2>
+          <Icono nombre={ganador ? "bandera" : "registro"} />
+          {ganador ? "Ganador · " + ganador : "Eventos de carrera"}
+        </h2>
         {!eventos.length ? (
-          <p>
-            {carrera
-              ? "Sin incidentes ni averías."
-              : "Aquí aparecerán los incidentes y las averías al iniciar la carrera."}
-          </p>
+          <div className="sin-eventos">
+            {!carrera && <Semaforo />}
+            <p>
+              {carrera
+                ? "Sin incidentes ni averías."
+                : "A la espera de la salida"}
+            </p>
+          </div>
         ) : (
           <ol>
             {eventos.map((e) => (
@@ -252,27 +269,9 @@ export default function Directo() {
     }
   }
   return (
-    <div className="sala-monza simulador">
-      <header className="cabecera">
-        <div className="cab-interior">
-          <div className="marca">
-            <i />
-            <b>PitWall</b>
-          </div>
-          <div className="sesion">
-            Demostración · Riesgo elevado{" "}
-            <span>Semilla {carrera?.semilla ?? demostracion}</span>
-          </div>
-        </div>
-      </header>
-      <main className="monza gran-premio">
-        <div className="cab-gp">
-          <p className="circuito">AUTODROMO NAZIONALE MONZA</p>
-          <h1>
-            Gran Premio de Italia <span>2024</span>
-            <i className="bandera-italia" aria-label="Italia" />
-          </h1>
-        </div>
+    <div className="simulador">
+      <main className="autodromo">
+        <Identidad />
         {fallo && (
           <p role="alert">
             {fallo}{" "}
