@@ -14,7 +14,7 @@ def leer_parada(texto: str) -> tuple[int, Compuesto]:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Simula una carrera de F! simulador por sectores.")
+    parser = argparse.ArgumentParser(description="Simula una carrera de F1 simulador por sectores.")
     parser.add_argument("--semilla", type=int, default=42, help="Entero reproducible (42).")
     parser.add_argument("--vueltas", type=int, default=30, help="Distancia de carrera (30).")
     parser.add_argument("--tasa-incidentes", type=float, default=0.15, help="Incidentes/vuelta (0.15).")

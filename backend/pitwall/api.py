@@ -21,7 +21,7 @@ from .simulacion import (
     Compuesto, Configuracion, EstadoCarrera, Pista, Vuelta, generar_escenario, simular_tramo,
 )
 
-app = FastAPI(title="F! simulador", version="0.3.0")
+app = FastAPI(title="F1 simulador", version="0.3.0")
 app.include_router(directo_router)
 app.include_router(monza_router)
 REFERENCIA = Path(__file__).resolve().parents[2] / "ejemplos" / "estado_v18.json"

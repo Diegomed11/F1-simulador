@@ -1,4 +1,4 @@
-# F! simulador
+# F1 simulador
 
 Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed11). En Monza, 20 coches disputan 53 vueltas en seco. La pregunta para clase es **¿cómo cambia una carrera cuando el azar determina los incidentes en pista y las averías de cada coche?**
 
@@ -8,16 +8,16 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 15 de diciembre de 2026 |
 |---|---|
-| Entrega | **F! simulador** abre con la cámara de pista. La clasificación usa miniaturas de cada escudería. Los controles y las 53 marcas de vuelta se sitúan bajo la imagen. Los avisos de Poisson y Markov aparecen sobre la carrera y se conservan en el registro. Se retiró la franja con el riesgo y la semilla. La calibración está documentada en el guion. |
+| Entrega | **F1 simulador** abre con la cámara de pista. El botón de información **Créditos del circuito** permite consultar la atribución de AGEA fuera de las dos vistas de la carrera. La clasificación usa miniaturas de cada escudería. Los controles y las 53 marcas de vuelta se sitúan bajo la imagen. Los avisos de Poisson y Markov aparecen sobre la carrera y se conservan en el registro. Se retiró la franja con el riesgo y la semilla. La calibración está documentada en el guion. |
 | Primer paso en la otra PC | Sincronizar `main`, seguir «Arrancar el simulador» y comparar con la [parrilla](assets/vistas/parrilla-tv.png). Pulsar **Iniciar carrera** a 64× y pausar después de la avería de Pérez. Si se abrió una carrera guardada, usar la flecha circular **Repetir demo**. Comprobar el cambio entre **Ver circuito** y **Cámara de pista**. |
 | Diseño restaurado | [Terreno y texturas](web/app/monza/ortofoto.ts) · [Encuadre y zoom](web/app/monza/explorar-monza.ts) · [Circuito](web/app/monza/circuito.tsx) · [Mapa sin WebGL](web/app/monza/mapa-ligero.ts). |
 | Continuidad | El navegador conserva la semilla, el reloj, el piloto y la velocidad al recargar. La partida se recupera en pausa en esa PC, perfil y dirección si el navegador permite guardar datos. La nueva calibración usa `pitwall.monza.seco.v2`. El progreso de la versión anterior permanece aparte porque la misma semilla produce sucesos diferentes. GitHub sincroniza código y documentación. |
 | Motor | [Sorteos](backend/pitwall/simulacion.py) · [Incidentes, fiabilidad y conducción automática](backend/pitwall/competicion.py) · [API en seco](backend/pitwall/directo.py). |
 | Interfaz | [Identidad, semáforo, monoplazas e iconos](web/app/monza/graficos.tsx) · [Panel y guardado](web/app/monza/directo.tsx) · [Reloj, clasificación y visor](web/app/monza/repeticion.tsx) · [Puestos de TV](web/app/monza/camaras-pista.ts) · [Vista previa](web/public/vistas/parrilla-tv.jpg) · [Estilos](web/app/monza/simulador.css) · [Grabación](web/scripts/filmar-monza.mts). |
-| Verificación | Pasaron las 43 pruebas de Python, la compilación de producción y las 25 pruebas de Playwright. Ver [comandos de prueba](#verificar-la-conexión-de-extremo-a-extremo). Se comprobaron las dos cámaras, la pantalla completa, la vista ligera, la recuperación en pausa y la meta. La [prueba de la demo](web/tests/directo.spec.ts) también valida la marca y los controles en pausa para anchos de 320, 390, 768, 1024 y 1280 px. El [video](assets/vistas/monza-en-directo.mp4) conserva los primeros 11.5 segundos seguidos y luego salta al final. |
+| Verificación | Pasaron las 43 pruebas de Python, la compilación de producción y las 25 pruebas de Playwright. Ver [comandos de prueba](#verificar-la-conexión-de-extremo-a-extremo). Se comprobaron las dos cámaras, la pantalla completa, la vista ligera, la recuperación en pausa y la meta. La [prueba de la demo](web/tests/directo.spec.ts) también valida la marca, la consulta de créditos y los controles en pausa para anchos de 320, 390, 768, 1024 y 1280 px. El [video](assets/vistas/monza-en-directo.mp4) conserva los primeros 11.5 segundos seguidos y luego salta al final. |
 | Pendiente | Ensayar en el proyector del aula con la resolución de la otra PC. Sin bloqueos conocidos. Las comparaciones de estrategias, el clima variable y el laboratorio quedan como material histórico fuera de la pantalla de carrera. |
 
-Para retomar con Codex, abre la carpeta del repositorio y escribe «Retoma F! simulador desde el relevo del README». Los relevos anteriores están en el historial de Git.
+Para retomar con Codex, abre la carpeta del repositorio y escribe «Retoma F1 simulador desde el relevo del README». Los relevos anteriores están en el historial de Git.
 
 ## Guion para la demostración
 

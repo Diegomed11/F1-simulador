@@ -141,10 +141,10 @@ export default function Muro() {
           <a
             className="marca"
             href="#carrera"
-            aria-label="F! simulador, muro de boxes"
+            aria-label="F1 simulador, muro de boxes"
           >
             <i aria-hidden="true" />
-            <b>F! simulador</b>
+            <b>F1 simulador</b>
           </a>
           <nav aria-label="Secciones del muro">
             <a href="#carrera">Carrera</a>
@@ -158,7 +158,7 @@ export default function Muro() {
       <main id="carrera">
         <div className="titulo">
           <div>
-            <p className="circuito">Circuito F! simulador</p>
+            <p className="circuito">Circuito F1 simulador</p>
             <h1>Muro de boxes</h1>
           </div>
           <button

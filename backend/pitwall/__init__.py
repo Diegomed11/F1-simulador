@@ -1,1 +1,1 @@
-"""Motor del simulador de estrategia de carrera F! simulador."""
+"""Motor del simulador de estrategia de carrera F1 simulador."""

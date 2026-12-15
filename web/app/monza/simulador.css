@@ -110,6 +110,56 @@ main.autodromo {
     stroke-dashoffset: 300;
   }
 }
+.info-circuito {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--gris);
+  padding: 0;
+  min-width: 30px;
+  margin-left: -10px;
+}
+.info-circuito:hover {
+  color: var(--cereza);
+}
+#creditos-monza {
+  width: min(345px, 92vw);
+  padding: 22px;
+  color: var(--tinta);
+  background: var(--papel);
+  border: 0;
+  border-radius: var(--radio);
+}
+#creditos-monza::backdrop {
+  background: #24152866;
+}
+#creditos-monza h2 {
+  font-size: 1.45rem;
+}
+#creditos-monza p {
+  margin-top: 10px;
+}
+#creditos-monza a {
+  color: var(--cereza);
+  font-weight: 600;
+}
+#creditos-monza button {
+  margin-top: 18px;
+  color: white;
+  background: var(--tinta);
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .info-circuito {
+    margin-left: auto;
+  }
+}
+@media (max-width: 520px) {
+  .info-circuito {
+    margin-left: -8px;
+    min-width: 24px;
+  }
+}
 /* El visor y la mesa de controles comparten la columna central. */
 .emision,
 .simulador .entrada-parque {
@@ -156,9 +206,6 @@ main.autodromo {
 .emision .cine[data-cargando][data-vista="mapa"] {
   background-image: url("/vistas/parque-horizontal.webp");
   background-size: cover;
-}
-.emision .cine .credito-mapa {
-  background: #1f1923aa;
 }
 .emision .cine .lienzo:focus-visible {
   outline-color: var(--oro);

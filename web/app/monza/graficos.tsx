@@ -78,10 +78,13 @@ export function Monoplaza({
 export function Identidad() {
   return (
     <div className="identidad">
-      <div className="firma" aria-label="F! simulador" role="img">
-        <svg aria-hidden="true" viewBox="0 0 78 42" fill="currentColor">
-          <path d="M4 14 15 4Q19 1 26 1H61L55 11H26L8 41H0l16-27zM26 16h25l-6 10H29l-9 15H11z" />
-          <path fill="var(--cereza)" d="M65 1h13L59 28h-9ZM47 32h11l-6 9H41z" />
+      <div className="firma" aria-label="F1 simulador" role="img">
+        <svg aria-hidden="true" viewBox="0 0 74 42" fill="currentColor">
+          <path d="M1 41 13 8Q15.5 1 23 1H51L47 12H25L23 17H43L39 27H19L14 41Z" />
+          <path
+            fill="var(--cereza)"
+            d="M53 7 65 1H73L61 32H69L66 41H36L39 32H48L55 14L49 17Z"
+          />
         </svg>
         <span>simulador</span>
       </div>
@@ -110,6 +113,54 @@ export function Identidad() {
           <path d="m26 4 20 1.5" stroke="var(--cereza)" />
           <path d="M27 0 26 8" stroke="var(--cereza)" strokeWidth="2" />
         </svg>
+      </div>
+      <button
+        type="button"
+        className="info-circuito"
+        aria-label="Créditos del circuito"
+        title="Créditos del circuito"
+        popoverTarget="creditos-monza"
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 20 20"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <circle cx="10" cy="10" r="8.3" />
+          <path d="M10 9v5M10 6v.5" strokeLinecap="round" />
+        </svg>
+      </button>
+      <div id="creditos-monza" popover="auto">
+        <h2>Créditos del circuito</h2>
+        <p>
+          <a
+            href="https://geoportale.agea.gov.it/legal-notes"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Ortofoto © AGEA 2024
+          </a>{" "}
+          ·{" "}
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CC BY 4.0
+          </a>
+        </p>
+        <p>Imagen recortada y ajustada al trazado de Monza.</p>
+        <button
+          type="button"
+          popoverTarget="creditos-monza"
+          popoverTargetAction="hide"
+        >
+          Cerrar
+        </button>
       </div>
     </div>
   );

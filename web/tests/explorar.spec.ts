@@ -45,7 +45,7 @@ test("una descarga lenta de los modelos permite dar la salida y acercar el mapa"
     });
     await expect(zoom).toHaveText("1.6×");
     await expect(page.locator(".torre li")).toHaveCount(20);
-    await expect(page.locator(".cine .credito-mapa")).toBeVisible();
+    await expect(page.locator(".cine")).not.toContainText("AGEA");
   } finally {
     liberar();
   }

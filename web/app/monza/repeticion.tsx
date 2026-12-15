@@ -1311,14 +1311,16 @@ export default function Repeticion({
             aria-label="Circuito y monoplazas en movimiento"
           />
           {cargando && <span role="status">{cargando}</span>}
-          <a
-            className="credito-mapa"
-            href="https://geoportale.agea.gov.it/legal-notes"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Ortofoto © AGEA 2024 · CC BY 4.0
-          </a>
+          {!directo && (
+            <a
+              className="credito-mapa"
+              href="https://geoportale.agea.gov.it/legal-notes"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Ortofoto © AGEA 2024 · CC BY 4.0
+            </a>
+          )}
           <div
             ref={inset}
             aria-hidden="true"

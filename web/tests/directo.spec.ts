@@ -133,11 +133,17 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
   await expect(iniciar).toBeEnabled({ timeout: 20000 });
   await expect(page.locator("select,nav,form")).toHaveCount(0);
   await expect(page.locator(".camara-actual b")).toHaveText("Cámara de pista");
-  await expect(page.locator(".cine .credito-mapa")).toBeVisible();
+  await expect(page.locator(".cine")).not.toContainText("AGEA");
+  const creditos = page.getByRole("link", { name: "Ortofoto © AGEA 2024" });
+  await expect(creditos).toBeHidden();
+  await page.getByRole("button", { name: "Créditos del circuito" }).click();
+  await expect(creditos).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar" }).click();
+  await expect(creditos).toBeHidden();
   await expect(page.locator(".cine .exploracion")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page).toHaveTitle(/F! simulador/);
-  await expect(page.getByRole("img", { name: "F! simulador" })).toBeVisible();
+  await expect(page).toHaveTitle(/F1 simulador/);
+  await expect(page.getByRole("img", { name: "F1 simulador" })).toBeVisible();
   await expect(
     page.getByText(/PitWall|Riesgo elevado|Semilla 1552/i),
   ).toHaveCount(0);
