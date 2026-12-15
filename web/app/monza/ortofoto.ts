@@ -68,7 +68,6 @@ export function prepararOrtofoto(
   redibujar: () => void,
   detalleEnPista = true,
 ) {
-  const materiales = new Set<T.MeshBasicMaterial>();
   const originales = new Set<T.Material>();
   const grupos = new Map<
     string,
@@ -125,7 +124,6 @@ export function prepararOrtofoto(
     const m = new T.MeshBasicMaterial({ map, toneMapped: false });
     m.side = T.DoubleSide;
     o.material = m;
-    materiales.add(m);
     base = map;
     map.anisotropy = anisotropia;
     let materialSuelo: T.MeshBasicMaterial | undefined;
@@ -175,7 +173,6 @@ export function prepararOrtofoto(
           `,
             );
         };
-        materiales.add(materialSuelo);
       }
       const plano = new T.Mesh(g, materialSuelo);
       plano.layers.set(0);
@@ -222,8 +219,6 @@ export function prepararOrtofoto(
         m.map = textura;
       });
   }
-  const blanco = new T.Color(0xffffff),
-    lluvia = new T.Color(0xbacbd7);
   function cambiarParcelas(nuevas: Set<string>) {
     for (const clave of activas) if (!nuevas.has(clave)) colocar(clave, base);
     activas = nuevas;
@@ -297,9 +292,6 @@ export function prepararOrtofoto(
       for (const [clave, p] of grupos)
         if (p.caja.distanceToPoint(pos) < 195) nuevas.add(clave);
       cambiarParcelas(nuevas);
-    },
-    lluvia(agua: number) {
-      for (const m of materiales) m.color.copy(blanco).lerp(lluvia, agua);
     },
     dispose() {
       cerrado = true;

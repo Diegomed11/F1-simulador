@@ -2,18 +2,8 @@ import { NextRequest } from "next/server";
 
 type Contexto = { params: Promise<{ recurso: string }> };
 const metodos: Record<string, string> = {
-  monza: "POST",
-  "gran-premio": "POST",
-  "coches-monza":"GET",
-  "iniciar-monza":"POST",
-  "orden-monza":"POST",
-  "estrategias-monza": "POST",
-  "decision-monza": "POST",
-  parrilla: "GET",
-  referencia: "GET",
-  carreras: "POST",
-  vueltas: "POST",
-  comparaciones: "POST",
+  "coches-monza": "GET",
+  "iniciar-monza": "POST",
 };
 
 async function enviar(request: NextRequest, { params }: Contexto) {
@@ -25,7 +15,6 @@ async function enviar(request: NextRequest, { params }: Contexto) {
   const origen = process.env.PITWALL_API_URL ?? "http://127.0.0.1:8000";
   try {
     const url = new URL(`/api/${recurso}`, origen);
-    if (recurso === "parrilla") url.search = request.nextUrl.search;
     const upstream = await fetch(url, {
       method: request.method,
       headers: { "Content-Type": "application/json" },

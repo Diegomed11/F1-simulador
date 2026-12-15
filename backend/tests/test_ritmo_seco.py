@@ -2,6 +2,7 @@ import unittest
 
 import numpy as np
 
+from backend.pitwall.procesos import CongruencialLineal
 from backend.pitwall.ritmo_seco import Modelo, leer_vueltas
 
 
@@ -31,7 +32,7 @@ class RitmoSecoTest(unittest.TestCase):
         np.testing.assert_allclose(
             modelo.predecir(*caso), modelo.predecir("TSU", "MEDIUM", 1, 35)
         )
-        a = modelo.simular(*caso, np.random.default_rng(42))
-        b = modelo.simular(*caso, np.random.default_rng(42))
+        a = modelo.simular(*caso, CongruencialLineal(42))
+        b = modelo.simular(*caso, CongruencialLineal(42))
         np.testing.assert_array_equal(a, b)
         self.assertTrue(all(a > 0))

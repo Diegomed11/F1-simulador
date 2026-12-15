@@ -82,7 +82,7 @@ def obtener_muestras():
                 [
                     str(python),
                     "-c",
-                    "import json; from backend.pitwall.competicion import correr; print(json.dumps(correr(piloto='SAI',semilla=2024)))",
+                    "import json; from backend.pitwall.api import coches, simular; print(json.dumps(dict(simular(949531), inscritos=coches())))",
                 ],
                 cwd=ROOT,
                 stdout=salida,
@@ -444,19 +444,15 @@ def animar():
     scene.frame_end = math.ceil(frame(muestras["fin"]))
     scene.sync_mode = "FRAME_DROP"
     scene.frame_set(1)
-    for d in carrera["decisiones"]:
-        if d["piloto"] == "SAI" and d["montar"]:
-            scene.timeline_markers.new(
-                f"SAI · Orden V{d['vuelta']} · {d['montar']}",
-                frame=round(frame(d["reloj_ms"])),
-            )
+    for aviso in carrera["avisos"]:
+        scene.timeline_markers.new(aviso["titulo"], frame=round(frame(aviso["reloj_ms"])))
     for x in carrera["cruces"]:
         if x["piloto"] == "SAI" and x["contexto"] == "entrada_pits":
             scene.timeline_markers.new(
                 "SAI · Carril de pits", frame=round(frame(x["reloj_ms"]))
             )
-    scene["semilla"] = 2024
-    scene["escenario"] = "Seco · SAI · Plan A"
+    scene["semilla"] = carrera["semilla"]
+    scene["escenario"] = "Monza · Poisson y Markov"
     scene["duracion_ms"] = muestras["fin"]
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":

@@ -83,7 +83,7 @@ test("un choque cuenta en Poisson y la cámara muestra la neutralización", asyn
   });
   await page.route("**/api/iniciar-monza", async (ruta) => {
     const response = await ruta.fetch({
-      postData: { ...ruta.request().postDataJSON(), semilla: 1552 },
+      postData: { ...ruta.request().postDataJSON(), semilla: 949531 },
     });
     await ruta.fulfill({ response });
   });
@@ -145,7 +145,7 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
   await expect(page).toHaveTitle(/F1 simulador/);
   await expect(page.getByRole("img", { name: "F1 simulador" })).toBeVisible();
   await expect(
-    page.getByText(/PitWall|Riesgo elevado|Semilla 1552/i),
+    page.getByText(/PitWall|Riesgo elevado|Semilla 949531/i),
   ).toHaveCount(0);
   expect((await page.locator(".televisor").boundingBox())!.height).toBeLessThan(
     50,
@@ -162,13 +162,9 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
   const consulta = page.waitForResponse("**/api/iniciar-monza");
   await iniciar.click();
   const respuesta = await consulta;
-  expect(respuesta.request().postDataJSON()).toEqual({ semilla: 1552 });
+  expect(respuesta.request().postDataJSON()).toEqual({ semilla: 949531 });
   const carrera = await respuesta.json();
-  expect(
-    carrera.ambiente.every(
-      (a: { superficie: string }) => a.superficie === "seca",
-    ),
-  ).toBe(true);
+  expect(carrera.ambiente).toHaveLength(53);
   const pausa = page.getByRole("button", { name: "Pausar", exact: true });
   await pausa.waitFor();
   await expect(page.locator(".markov")).toContainText("Operativo");
@@ -207,7 +203,7 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
   );
   await page.getByRole("button", { name: "Continuar carrera" }).click();
   await page.clock.fastForward(80000);
-  await expect(page.locator(".poisson .dato")).toHaveText("16 incidentes");
+  await expect(page.locator(".poisson .dato")).toHaveText("7 incidentes");
   await expect(page.locator(".sucesos")).toContainText("Ganador");
   const nueva = page.waitForResponse("**/api/iniciar-monza");
   await page.getByRole("button", { name: "Nueva carrera" }).click();
@@ -218,7 +214,7 @@ test("la carrera automática se recupera en pausa sin revelar sucesos futuros", 
   await page.getByRole("button", { name: "Ver circuito", exact: true }).click();
   const repetir = page.waitForResponse("**/api/iniciar-monza");
   await page.getByRole("button", { name: "Repetir demo" }).click();
-  expect((await repetir).request().postDataJSON()).toEqual({ semilla: 1552 });
+  expect((await repetir).request().postDataJSON()).toEqual({ semilla: 949531 });
   await expect(pausa).toBeVisible();
   await expect(page.locator(".camara-actual b")).toHaveText("Cámara de pista");
   await page.clock.fastForward(8000);
@@ -281,4 +277,49 @@ test("la vista móvil sin WebGL conserva el circuito y los veinte coches animado
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+});
+
+test("las tablas pausan el reloj y muestran solo los sorteos observados", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const abrir = page.getByRole("button", { name: "Ver cálculos" });
+  await expect(abrir).toBeDisabled();
+  await page.clock.install();
+  await page.getByRole("button", { name: "Iniciar carrera" }).click();
+  await page.getByRole("button", { name: "Pausar", exact: true }).waitFor();
+  await abrir.click();
+  const dialogo = page.getByRole("dialog");
+  const reloj = page.locator(".televisor time");
+  const t = await reloj.textContent();
+  await page.clock.fastForward(9000);
+  await expect(reloj).toHaveText(t!);
+  await expect(dialogo).not.toContainText("0.999974");
+  await expect(dialogo.locator("option")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Continuar carrera" }).click();
+  await page.clock.fastForward(7550);
+  await abrir.click();
+  const tabla = dialogo.getByRole("table", { name: "Distribución de Poisson" });
+  await expect(tabla.locator("tr[data-elegida=true] th")).toHaveText("1");
+  await expect(dialogo).toContainText("0.854806");
+  await expect(dialogo).toContainText("0.999974");
+  await expect(dialogo.locator(".pasos-cadena li")).toHaveCount(6);
+  await expect(dialogo.locator(".cadena .resultado-sorteo")).toContainText(
+    "Operativo → Retirado",
+  );
+  await dialogo
+    .getByRole("button", { name: "Vuelta 1 de PER, Operativo" })
+    .click();
+  await expect(dialogo.locator(".cadena .resultado-sorteo")).toContainText(
+    "Operativo → Operativo",
+  );
+  await dialogo.getByLabel("Vuelta del líder").selectOption("1");
+  await expect(tabla.locator("tr[data-elegida=true] th")).toHaveText("0");
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await dialogo.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  await dialogo.getByRole("button", { name: "Cerrar" }).click();
+  await expect(
+    page.getByRole("button", { name: "Continuar carrera" }),
+  ).toBeVisible();
 });

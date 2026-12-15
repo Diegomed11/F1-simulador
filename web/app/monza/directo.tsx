@@ -3,22 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pedir } from "../pitwall";
 import { Icono, Identidad, Semaforo } from "./graficos";
+import { Calculos, type Procesos } from "./calculos";
 import Repeticion from "./repeticion";
 import type { Cruce, Inscrito } from "./trayectorias";
 import "./monza.css";
 import "./simulador.css";
 
 type Coche = Inscrito & { inicial: string; salida: number[]; riesgo: number };
-type Carrera = {
-  semilla: number;
-  tasa_incidentes: number;
+type Carrera = Procesos & {
   cruces: Cruce[];
-  ambiente: {
-    vuelta: number;
-    superficie: string;
-    leves: number;
-    graves: number;
-  }[];
+  impactos: { piloto: string; reloj_ms: number }[];
   avisos: { reloj_ms: number; tipo: string; titulo: string; piloto?: string }[];
   resultado: Record<
     string,
@@ -30,8 +24,8 @@ type Carrera = {
   >;
 };
 
-const clave = "pitwall.monza.seco.v2";
-const demostracion = 1552;
+const clave = "f1.monza.congruencial.v1";
+const demostracion = 949531;
 type Progreso = {
   semilla: number;
   ms: number;
@@ -62,17 +56,17 @@ function Modelos({
   carrera,
   piloto,
   ms,
-  vuelta,
+  pausar,
   final,
 }: {
   carrera: Carrera | null;
   piloto: Coche;
   ms: number;
-  vuelta: number;
+  pausar: () => void;
   final: boolean;
 }) {
   // Solo se publican los eventos que el reloj ya alcanzó.
-  const vistas = carrera?.ambiente.slice(0, vuelta) ?? [];
+  const vistas = carrera?.ambiente.filter((f) => f.reloj_ms <= ms) ?? [];
   const leves = vistas.reduce((n, a) => n + a.leves, 0);
   const graves = vistas.reduce((n, a) => n + a.graves, 0);
   const avisos = carrera?.avisos.filter((a) => a.reloj_ms <= ms) ?? [];
@@ -88,9 +82,7 @@ function Modelos({
           (p) => carrera.resultado[p].puesto === 1,
         )
       : null;
-  const eventos = avisos
-    .filter((a) => ["incidente", "choque", "averia"].includes(a.tipo))
-    .reverse();
+  const eventos = avisos.reverse();
   const retirado = causa === "averia_mecanica";
   const estado =
     causa === "accidente"
@@ -157,6 +149,12 @@ function Modelos({
           <span data-activo={retirado}>Retirado</span>
         </div>
       </div>
+      <Calculos
+        datos={carrera}
+        piloto={piloto.piloto}
+        ms={ms}
+        pausar={pausar}
+      />
       <div className="sucesos" aria-live="polite">
         <h2>
           <Icono nombre={ganador ? "bandera" : "registro"} />
@@ -237,16 +235,6 @@ export default function Directo() {
       })),
     [parrilla],
   );
-  const impactos = useMemo(
-    () =>
-      carrera?.avisos.flatMap((a) =>
-        a.tipo === "choque" && a.piloto
-          ? [{ piloto: a.piloto, reloj_ms: a.reloj_ms }]
-          : [],
-      ),
-    [carrera],
-  );
-
   async function iniciar(repetir = false) {
     if (enviando.current) return;
     enviando.current = true;
@@ -288,7 +276,7 @@ export default function Directo() {
             cruces={carrera?.cruces ?? salida}
             ambiente={carrera?.ambiente}
             incidencias={carrera?.resultado}
-            impactos={impactos}
+            impactos={carrera?.impactos}
             pilotoInicial={
               parrilla.find((p) => p.piloto === guardado?.piloto)?.piloto ??
               "PER"
@@ -315,11 +303,11 @@ export default function Directo() {
                   /* La carrera puede continuar sin almacenamiento. */
                 }
               },
-              panel: (ms, vuelta, piloto, final) => (
+              panel: (ms, piloto, final, pausar) => (
                 <Modelos
                   carrera={carrera}
                   ms={ms}
-                  vuelta={vuelta}
+                  pausar={pausar}
                   final={final}
                   piloto={parrilla.find((p) => p.piloto === piloto)!}
                 />

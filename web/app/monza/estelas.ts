@@ -1,6 +1,6 @@
 import * as T from "three";
 
-// Una nube de gotas por rueda trasera. El tiempo de carrera también inmoviliza el efecto en pausa.
+// Humo de avería y polvo de impacto. El tiempo de carrera también inmoviliza el efecto en pausa.
 export function estelasMonza(cantidad: number) {
   const pos: number[] = [],
     uv: number[] = [],
@@ -26,8 +26,8 @@ export function estelasMonza(cantidad: number) {
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { segundos: { value: 0 }, agua: { value: 0 } },
-    vertexShader: `attribute float fase,banda; uniform float segundos,agua;
+    uniforms: { segundos: { value: 0 } },
+    vertexShader: `attribute float fase,banda; uniform float segundos;
     varying vec2 vUv; varying float densidad,tipo,ruido;
     void main(){
       float v=instanceColor.r,averia=instanceColor.g,accidente=instanceColor.b;
@@ -42,7 +42,7 @@ export function estelasMonza(cantidad: number) {
       vec4 mv=modelViewMatrix*instanceMatrix*vec4(local,1.);
       float tam=mix(.25,3.1+azar,vida)*mix(.7+v,1.30,especial);
       mv.xy+=position.xy*tam;
-      densidad=mix(agua*smoothstep(.08,.65,v)*.29,max(averia,accidente)*.42,especial)
+      densidad=max(averia,accidente)*.42
         *smoothstep(0.,.12,vida)*(1.-vida);
       ruido=azar;vUv=uv;gl_Position=projectionMatrix*mv;
     }`,
@@ -76,7 +76,7 @@ export function estelasMonza(cantidad: number) {
       );
       n++;
     },
-    publicar(t: number, agua: number) {
+    publicar(t: number) {
       mesh.count = n;
       mesh.visible = n > 0;
       if (n) {
@@ -84,7 +84,6 @@ export function estelasMonza(cantidad: number) {
         mesh.instanceColor!.needsUpdate = true;
       }
       mat.uniforms.segundos.value = t / 1000;
-      mat.uniforms.agua.value = agua;
     },
     dispose() {
       g.dispose();

@@ -1,0 +1,212 @@
+.ver-calculos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--tinta);
+  background: #ece5ef;
+  border-radius: 0;
+  min-height: 38px;
+  padding: 6px;
+  grid-column: 1/-1;
+}
+.ver-calculos:disabled {
+  cursor: default;
+  opacity: 0.72;
+}
+.calculos {
+  width: min(1010px, 96vw);
+  max-height: 94dvh;
+  padding: 0;
+  color: var(--tinta);
+  background: var(--papel);
+  border: 0;
+  border-radius: 14px;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+}
+.calculos::backdrop {
+  background: #201427a8;
+}
+.calculos header {
+  background: var(--tinta);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 24px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.calculos header h2 {
+  color: white;
+  font: 700 1.65rem var(--display);
+}
+.calculos header button {
+  background: var(--oro);
+  color: var(--tinta);
+  min-height: 36px;
+  padding: 6px 14px;
+}
+.calculos .formula {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding: 12px 24px;
+  background: var(--fondo);
+  font-weight: 600;
+}
+.tablas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.tablas section {
+  --acento: var(--cereza);
+  padding: 18px 24px;
+  min-width: 0;
+}
+.tablas .cadena {
+  --acento: var(--uva);
+  border-left: 1px solid var(--borde);
+}
+.tablas h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 700 1.55rem var(--display);
+  color: var(--acento);
+}
+.tablas p {
+  margin: 6px 0;
+  font: 500 1rem/1.35 var(--body);
+  color: var(--tinta);
+}
+.tablas .ecuacion {
+  font-weight: 700;
+  line-height: 1.6;
+}
+.tablas table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  text-align: right;
+  margin: 10px 0;
+}
+.tablas th,
+.tablas td {
+  border-bottom: 1px solid var(--borde);
+  padding: 4px 7px;
+}
+.tablas thead th {
+  color: var(--gris);
+  line-height: 1.15;
+}
+.tablas th:first-child {
+  text-align: left;
+}
+.tablas [data-elegida="true"] {
+  background: var(--acento);
+  color: white;
+  font-weight: 700;
+}
+.tablas label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.tablas select {
+  color: var(--tinta);
+  background: white;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  padding: 6px;
+  font: 600 1rem var(--body);
+}
+.resultado-sorteo {
+  border-left: 4px solid var(--acento);
+  padding: 10px 12px;
+  margin-top: 10px;
+  background: color-mix(in srgb, var(--acento) 6%, white);
+}
+.resultado-sorteo p {
+  margin: 3px 0 0;
+}
+@media (max-width: 980px) and (min-width: 761px) {
+  .ver-calculos {
+    grid-row: 2;
+  }
+  .sucesos {
+    grid-area: 1/3;
+  }
+}
+@media (max-height: 790px) and (min-width: 981px) {
+  .modelos .proceso,
+  .modelos .sucesos {
+    padding-block: 10px;
+  }
+  .tablas section {
+    padding-block: 10px;
+  }
+  .tablas td,
+  .tablas th {
+    padding-block: 2px;
+  }
+  .tablas label {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 840px) {
+  .tablas {
+    grid-template-columns: 1fr;
+  }
+  .calculos header,
+  .calculos .formula,
+  .tablas section {
+    padding: 12px;
+  }
+  .calculos .formula {
+    font-size: 0.9rem;
+  }
+  .calculos header h2 {
+    font-size: 1.35rem;
+  }
+  .tablas .cadena {
+    border: 0;
+    border-top: 1px solid var(--borde);
+  }
+  .tablas th,
+  .tablas td {
+    padding-inline: 3px;
+    font-size: clamp(0.73rem, 3.4vw, 0.96rem);
+  }
+}
+
+.pasos-cadena {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+}
+.pasos-cadena button {
+  background: #eeeaf4;
+  color: var(--uva);
+  min-height: 32px;
+  min-width: 32px;
+  padding: 4px;
+}
+.pasos-cadena button[data-retiro="true"] {
+  border: 2px solid var(--uva);
+}
+.pasos-cadena button[aria-pressed="true"] {
+  background: var(--uva);
+  color: white;
+}

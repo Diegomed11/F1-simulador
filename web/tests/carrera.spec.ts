@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Object3D } from "three";
-import { aguaEnPista } from "../app/monza/agua-visual";
 import {
   leerRutas,
   situar,
@@ -26,30 +25,7 @@ function rutasDelModelo() {
   return leerRutas(root);
 }
 
-test("lluvia, secado y derrape respetan el instante del suceso y los cruces", () => {
-  const superficies = ["seca", "mojada", "humeda", "humeda", "seca"].map(
-    (superficie) => ({ superficie }),
-  );
-  const marcas = [0, 90000, 180000, 270000, 360000];
-  expect(aguaEnPista(superficies, marcas, 89999)).toEqual({
-    agua: 0,
-    lluvia: 0,
-  });
-  expect(aguaEnPista(superficies, marcas, 99000)).toEqual({
-    agua: 1,
-    lluvia: 1,
-  });
-  const secando = aguaEnPista(superficies, marcas, 186000);
-  expect(secando.agua).toBeGreaterThan(0.48);
-  expect(secando.lluvia).toBe(0);
-  expect(aguaEnPista(superficies, marcas, 276000)).toEqual({
-    agua: 0.48,
-    lluvia: 0,
-  });
-  expect(aguaEnPista(superficies, marcas, 390000)).toEqual({
-    agua: 0,
-    lluvia: 0,
-  });
+test("el derrape respeta el instante del suceso y los cruces", () => {
   const rutas = rutasDelModelo(),
     parrilla = [{ piloto: "LEC", cajon: 4, dorsal: 16, equipo: "Ferrari" }];
   const pasos = new Map<string, Cruce[]>([
@@ -132,66 +108,15 @@ test("la ruta pasa por el box asignado y respeta los dos relojes de sector", () 
   expect(muestra(75001)).toBeNull();
 });
 
-test("el muro permite reproducir, dirigir un equipo y comparar dos políticas", async ({
-  page,
-  request,
-}) => {
-  await page.goto("/archivo/monza/estrategias");
-  await expect(
-    page.getByRole("heading", { name: "Carrera en 3D" }),
-  ).toBeVisible();
-  const visor = page.locator(".repeticion");
-  await expect(visor.getByRole("combobox", { name: "Cámara" })).toHaveValue(
-    "mapa",
-  );
-  await expect(visor.getByRole("combobox", { name: "Velocidad" })).toHaveValue(
-    "1",
-  );
-  await expect(visor.locator(".torre li")).toHaveCount(20);
-  await expect(visor.locator("time")).toHaveText("0:00.000");
-  await visor
-    .getByRole("button", { name: "Iniciar carrera", exact: true })
-    .click();
-  await expect(visor.locator("time")).not.toHaveText("0:00.000");
-  await visor.getByRole("button", { name: "Pausar", exact: true }).click();
-  const pausado = await visor.locator("time").textContent();
-  await visor.getByRole("combobox", { name: /Velocidad/ }).selectOption("16");
-  await expect(visor.locator("time")).toHaveText(pausado!);
-  await visor.getByRole("button", { name: /próxima parada/ }).click();
-  await expect(visor.locator(".televisor")).toContainText("V15");
-  await page.getByLabel("Dirigir", { exact: true }).selectOption("equipo");
-  await expect(page.getByLabel(/Orden para/).first()).toBeVisible();
-  await page.getByLabel(/Futuros emparejados/).fill("2");
-  await page
-    .getByRole("button", { name: "Comparar A y B", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Comparación de estrategias" }),
-  ).toBeVisible();
-  await expect(page.getByText(/2 futuros/)).toBeVisible();
-  await page.getByText("Ver grafo RDF de esta decisión").click();
-  await expect(page.locator("pre.grafo")).toContainText("usaJuego");
-  expect(
-    (
-      await request.post("/api/gran-premio", { data: { piloto: "XXX" } })
-    ).status(),
-  ).toBe(422);
-  expect(
-    (
-      await request.post("/api/gran-premio", {
-        data: { a: { ordenes: [{ vuelta: 54, compuesto: "HARD" }] } },
-      })
-    ).status(),
-  ).toBe(422);
-});
-
 test("los veinte coches parten de sus cajones y giran sin saltos al cambiar de vuelta", async ({
   request,
 }) => {
   const r = rutasDelModelo(),
-    respuesta = await request.post("/api/gran-premio", { data: {} }),
+    respuesta = await request.post("/api/iniciar-monza", {
+      data: { semilla: 949531 },
+    }),
     carrera = await respuesta.json();
-  const pilotos = carrera.inscritos;
+  const pilotos = await (await request.get("/api/coches-monza")).json();
   const pasos = new Map<string, Cruce[]>(
     pilotos.map((f: { piloto: string }) => [
       f.piloto,

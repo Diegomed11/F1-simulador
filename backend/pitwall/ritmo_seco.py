@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .procesos import CongruencialLineal
+
 DATOS = Path(__file__).with_name("datos")
 COMPUESTOS = ("MEDIUM", "HARD", "SOFT")
 
@@ -189,7 +191,7 @@ class Modelo:
         residuos = self.residuos_para(piloto, compuesto)
         return (
             self.predecir(piloto, compuesto, edad, vuelta)
-            + residuos[rng.integers(len(residuos))]
+            + residuos[int(rng.random() * len(residuos))]
         )
 
 
@@ -212,7 +214,7 @@ if __name__ == "__main__":
     caso = (args.piloto.upper(), args.compuesto, args.edad, args.vuelta)
     try:
         esperada = modelo.predecir(*caso)
-        muestra = modelo.simular(*caso, np.random.default_rng(args.semilla))
+        muestra = modelo.simular(*caso, CongruencialLineal(args.semilla))
     except ValueError as exc:
         parser.error(str(exc))
     propias = [

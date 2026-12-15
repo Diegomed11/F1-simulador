@@ -18,7 +18,6 @@ export async function mapaLigero(
     porPiloto: Map<string, Cruce[]>;
     tiempo: number;
     piloto: string;
-    humedad: number;
     impactos?: Impacto[];
   },
   color: (equipo: string) => string,
@@ -67,14 +66,12 @@ export async function mapaLigero(
     papel = fondo.getContext("2d")!;
   const piezas = new Map<string, HTMLImageElement>(),
     cargando = new Set<string>();
-  let sucio = true,
-    aguaPrevia = -1;
+  let sucio = true;
   let seleccionado: Vector3 | undefined;
   const puntos = new Map<string, Vector3>();
   let explorar: ReturnType<typeof explorarMonza> | undefined;
   function pintar() {
-    const { inscritos, porPiloto, tiempo, piloto, humedad, impactos } =
-      estado();
+    const { inscritos, porPiloto, tiempo, piloto, impactos } = estado();
     const w = host.clientWidth,
       h = host.clientHeight;
     if (w <= 0 || h <= 0) return;
@@ -97,10 +94,8 @@ export async function mapaLigero(
       v.copy(p).project(cam);
       return [(w * (1 + v.x)) / 2, (h * (1 - v.y)) / 2];
     };
-    const agua = Math.round(humedad * 30) / 30;
-    if (sucio || aguaPrevia !== agua) {
+    if (sucio) {
       sucio = false;
-      aguaPrevia = agua;
       const [o, x, y] = esquinas.map(xy);
       papel.setTransform(dpr, 0, 0, dpr, 0, 0);
       papel.fillStyle = "#354a38";
@@ -159,10 +154,6 @@ export async function mapaLigero(
       for (const clave of piezas.keys())
         if (piezas.size > 8 && !vistas.has(clave)) piezas.delete(clave);
       papel.restore();
-      if (agua) {
-        papel.fillStyle = `rgba(39,60,77,${agua * 0.25})`;
-        papel.fillRect(0, 0, w, h);
-      }
     }
     ctx.drawImage(fondo, 0, 0, w, h);
     puntos.clear();

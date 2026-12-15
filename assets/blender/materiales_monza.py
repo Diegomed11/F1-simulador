@@ -250,17 +250,14 @@ def microdetalle():
 
 
 def iluminacion():
-    for nombre, destino in (
-        ("kloofendal_48d_partly_cloudy_puresky", "cielo-seco"),
-        ("overcast_soil_puresky", "cielo-lluvia"),
-    ):
-        reg = json.loads(leer(f"https://api.polyhaven.com/files/{nombre}"))["hdri"][
-            "1k"
-        ]["hdr"]
-        datos = leer(reg["url"])
-        if hashlib.md5(datos).hexdigest() != reg["md5"]:
-            raise ValueError(f"HDR incompleto: {nombre}")
-        (PUBLICO / (destino + ".hdr")).write_bytes(datos)
+    nombre = "kloofendal_48d_partly_cloudy_puresky"
+    reg = json.loads(leer(f"https://api.polyhaven.com/files/{nombre}"))["hdri"]["1k"][
+        "hdr"
+    ]
+    datos = leer(reg["url"])
+    if hashlib.md5(datos).hexdigest() != reg["md5"]:
+        raise ValueError(f"HDR incompleto: {nombre}")
+    (PUBLICO / "cielo-seco.hdr").write_bytes(datos)
 
 
 def ejemplares(cache):

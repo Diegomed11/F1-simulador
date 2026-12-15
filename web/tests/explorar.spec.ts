@@ -6,13 +6,11 @@ test("el circuito completo usa el parque original de Monza y su ortofoto", async
   const recursos: string[] = [];
   page.on("request", (r) => recursos.push(new URL(r.url()).pathname));
   const glb = page.waitForResponse("**/models/parque_monza.glb");
-  await page.goto("/archivo/monza");
+  await page.goto("/");
   expect((await glb).ok()).toBeTruthy();
-  await expect(page.locator(".atlas-monza .credito-mapa")).toContainText("AGEA");
-  await expect(page.locator(".atlas-monza .cartografia")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Todo Monza" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Ver circuito", exact: true }).click();
+  await expect(page.locator(".cine .cartografia")).toBeVisible();
+  await expect(page.locator(".cine")).not.toContainText("AGEA");
   expect(recursos.some((r) => r.startsWith("/models/maqueta"))).toBe(false);
 });
 
