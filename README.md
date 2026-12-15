@@ -8,22 +8,24 @@ Proyecto de **Simulación Básica** de [Diegomed11](https://github.com/Diegomed1
 
 | Dato | Estado al 15 de diciembre de 2026 |
 |---|---|
-| Entrega | Una pantalla con la maqueta de Blender, las posiciones, el avance, Poisson, Markov y los sucesos de la carrera. Pista seca fija y paradas automáticas para los veinte coches. |
-| Primer paso en la otra PC | Sincronizar `main` siguiendo «Cómo cambiar de PC». Seguir «Arrancar el simulador» y abrir la portada en una ventana privada nueva para ensayar la semilla 14. Seleccionar HAM y pulsar **Iniciar carrera** a 16×. |
-| Continuidad | Se guardan semilla, reloj, piloto y velocidad en el almacenamiento local del navegador. Al volver se reconstruye la misma carrera en pausa. El código y la documentación viajan por GitHub. El avance de una carrera solo se conserva en ese navegador y dirección, si se permite guardar datos. |
+| Entrega | Se recuperó el diseño de «Gran Premio de Italia 2024» con la maqueta completa de Monza, la recta de salida en recuadro y los controles de giro e inclinación. La carrera sigue en seco con paradas automáticas, sin submenús. |
+| Primer paso en la otra PC | Sincronizar `main` según «Cómo cambiar de PC». Seguir «Arrancar el simulador», abrir la portada y pulsar **Iniciar carrera**. Si hay avance guardado, pulsar **Repetir demo**. La salida de exposición usa la semilla 1552, Pérez y 64×. |
+| Continuidad | El navegador conserva la semilla, el reloj, el piloto y la velocidad al recargar. La partida se recupera en pausa en esa PC, perfil y dirección si el navegador permite guardar datos. La nueva calibración usa `pitwall.monza.seco.v2`. El progreso de la versión anterior permanece aparte porque la misma semilla produce sucesos diferentes. GitHub sincroniza código y documentación. |
 | Motor | [Sorteos](backend/pitwall/simulacion.py) · [Incidentes, fiabilidad y conducción automática](backend/pitwall/competicion.py) · [API en seco](backend/pitwall/directo.py). |
 | Interfaz | [Panel y guardado](web/app/monza/directo.tsx) · [Reloj, clasificación y visor](web/app/monza/repeticion.tsx) · [Estilos](web/app/monza/simulador.css) · [Grabación](web/scripts/filmar-monza.mts). |
-| Verificación | Pasaron 42 pruebas de Python, la compilación de producción y las 25 pruebas de Playwright. Ver [comandos de prueba](#verificar-la-conexión-de-extremo-a-extremo). Se verificaron los dos tipos de retiro, la recuperación tras recargar, la meta, una segunda salida y la vista móvil sin WebGL. Se regeneraron la captura y el video. |
+| Verificación | Pasaron las 43 pruebas de Python, la compilación de producción y las 25 pruebas de Playwright. Ver [comandos de prueba](#verificar-la-conexión-de-extremo-a-extremo). Se comprobaron las tasas, el orden de los sucesos, la repetición, la recuperación en pausa, la meta y la vista móvil. El [video](assets/vistas/monza-en-directo.mp4) conserva los primeros 11.5 segundos seguidos y luego salta al final. |
 | Pendiente | Ensayar en el proyector del aula con la resolución de la otra PC. Sin bloqueos conocidos. Las comparaciones de estrategias, el clima variable y el laboratorio quedan como material histórico fuera de la pantalla de carrera. |
 
 Para retomar con Codex, abre la carpeta del repositorio y escribe «Retoma PitWall desde el relevo del README». Los relevos anteriores están en el historial de Git.
 
 ## Guion para la demostración
 
-1. Selecciona **HAM** en la clasificación y pulsa **Iniciar carrera**. La primera salida usa la semilla 14. La simulación calcula los sucesos y la pantalla los revela cuando el reloj llega a cada uno.
-2. **Poisson** responde cuántos incidentes ocurren por vuelta del líder. Cada vuelta se sortea un conteo independiente con λ = 0.08 para toda la pista. En 53 vueltas se esperan 53 × 0.08 = **4.24 incidentes de media**. Cada incidente tiene un 25 % de probabilidad de ser grave. Ambos parámetros son supuestos de la demostración. A los 43 segundos de presentación a 16×, en V9, choca Tsunoda. La vuelta se neutraliza y su retiro se atribuye al choque.
-3. **Markov** describe la fiabilidad de cada coche. Al iniciar una vuelta, un coche operativo sigue operativo con probabilidad 1 − p o se retira por avería con probabilidad p. El retiro es absorbente. En ese orden de estados, la matriz es `[[1 − p, p], [0, 1]]`. El riesgo por vuelta es propio de cada coche y se [estimó con las primeras 15 rondas de 2024](#motor-y-fiabilidad). Para HAM es aproximadamente 0.097 %. A los 72 segundos de presentación, en V14, falla su unidad de potencia. En el panel se ve una avería y un incidente.
-4. En meta, esta carrera suma **cuatro incidentes leves, un choque grave y una avería**. Los cinco incidentes observados son una realización del modelo. La media de 4.24 corresponde a muchas carreras. **Nueva carrera** genera otra semilla. Para repetir el ejemplo desde cero sin alterar el avance guardado, usa un perfil de navegador sin partida previa.
+1. Pulsa **Iniciar carrera**. El simulador ya tiene seleccionado a Pérez (PER) y reproduce la carrera a **64×**. Los avisos aparecen en la barra sobre el circuito y quedan en el registro. La semilla 1552 se eligió entre simulaciones del motor para que los dos procesos se vean en pocos segundos.
+2. **Segundo 4 · Poisson**. En la vuelta 4 del líder, Alonso (ALO) choca y se neutraliza la vuelta. Se sortea un conteo independiente por vuelta del líder con λ = 0.20 para toda la pista, frente al 0.08 anterior. Cada incidente tiene un 25 % de probabilidad de ser grave. La media sube de 4.24 a 10.60 incidentes por carrera de 53 vueltas. El retiro por choque cuenta solo en Poisson.
+3. **Segundo 7 · Markov**. Al iniciar su vuelta 6, Pérez se retira por una avería de frenos. En cada vuelta del coche, la probabilidad de seguir operativo es 1 − p y la de retirarse por avería es p. El retiro es absorbente. La matriz, en el orden operativo y retirado por avería, es `[[1 − p, p], [0, 1]]`. Para la demostración se multiplica por cuatro el [riesgo estimado de cada coche](#motor-y-fiabilidad), con tope de 1. Para Pérez, p pasa de aproximadamente 0.043 % a 0.171 % por vuelta.
+4. **Segundo 8 · Pausa**. Señala los dos contadores. Hay un incidente grave y una avería. Para presentar de nuevo pulsa **Repetir demo** (↺ en móvil). En meta, **Nueva carrera** elige una semilla al azar y puede cambiar tanto los sucesos como sus tiempos.
+
+Los segundos del guion se cuentan desde el arranque de la simulación. El reloj de carrera marca 4:17.696 y 7:25.421 en los dos sucesos. La respuesta de la API y el dibujo del navegador añaden algo de tiempo desde el clic. La demostración completa dura unos 72 segundos a 64× y termina con 12 incidentes leves, 4 graves y 3 averías. Las tasas aumentadas son supuestos para la clase. Las comparaciones históricas conservan su calibración original.
 
 ![Simulador de Monza con los sucesos de Poisson y Markov](assets/vistas/directo-monza.png)
 
@@ -364,7 +366,7 @@ blender -b --factory-startup --python-exit-code 1 -P assets/blender/hornear_arbo
 uv run --script assets/blender/materiales_monza.py --cache $materiales --parte atlas
 ~~~
 
-**Reproducir los vídeos.** El vídeo web usa la primera carrera con semilla 14 a 16×. El guion acorta los tramos entre la salida, el choque, la avería y la meta. La película nativa usa cinco tomas de la carrera horneada. Con el simulador arrancado, Chromium de Playwright y FFmpeg instalados, ejecutar desde la raíz. Usar una carpeta nueva para los fotogramas de cada versión de la escena.
+**Reproducir los vídeos.** El vídeo web usa la primera carrera con semilla 1552 a 64×. El guion muestra la salida, el choque y la avería sin cortes y después pasa a la meta. La película nativa usa cinco tomas de la carrera horneada. Con el simulador arrancado, Chromium de Playwright y FFmpeg instalados, ejecutar desde la raíz. Usar una carpeta nueva para los fotogramas de cada versión de la escena.
 
 ~~~powershell
 node web/scripts/filmar-monza.mts http://127.0.0.1:3000 assets/vistas

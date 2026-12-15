@@ -224,6 +224,10 @@ def ventanas():
     }
 
 
+def ajustar_fiabilidad(coche, factor):
+    return dict(coche, riesgo=min(1.0, coche["riesgo"] * factor))
+
+
 def correr(
     piloto="LEC",
     ambito="piloto",
@@ -238,8 +242,12 @@ def correr(
     futuro=None,
     calendario_real=False,
     ordenes_directo=(),
+    factor_averias=1,
 ):
     coches, inscritos, _, perdidas, residuos, real, transito = base()
+    if factor_averias != 1:
+        # Mantener intacta la calibración compartida por los estudios históricos.
+        inscritos = {p: ajustar_fiabilidad(d, factor_averias) for p, d in inscritos.items()}
     controlados = set(rivales(piloto, ambito))
     if calendario_real:
         clima, tasa = "seco", 0

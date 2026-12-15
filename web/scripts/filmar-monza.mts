@@ -26,7 +26,6 @@ try {
   await p.goto(origen);
   await p.locator(".cambiar-camara:enabled").waitFor({ timeout: 120000 });
   await p.evaluate(() => document.fonts.ready);
-  await p.getByRole("button", { name: "Seleccionar a HAM" }).click();
   await p.mouse.move(0, 0);
   const tocar = async (nombre: string) =>
     p
@@ -56,16 +55,11 @@ try {
   await tocar("Iniciar carrera");
   const carrera = await (await respuesta).json();
   await p.getByRole("button", { name: "Pausar", exact: true }).waitFor();
-  await rodar(72);
-  for (const tipo of ["choque", "averia"]) {
-    const aviso = carrera.avisos.find((e: { tipo: string }) => e.tipo === tipo);
-    await ir(Math.floor(aviso.reloj_ms / 16) - 1000);
-    await rodar(102);
-    if (tipo === "averia") {
-      await p.screenshot({ path: join(salida, "directo-monza.png") });
-    }
-  }
-  await ir(Math.floor(carrera.cruces.at(-1).reloj_ms / 16) - 1400);
+  // Los primeros 11.5 segundos se graban de corrido, incluidos ambos retiros.
+  await rodar(216);
+  await p.screenshot({ path: join(salida, "directo-monza.png") });
+  await rodar(60);
+  await ir(Math.floor(carrera.cruces.at(-1).reloj_ms / 64) - 1400);
   await rodar(96);
   if (errores.length) throw Error(errores.join("\n"));
 } finally {

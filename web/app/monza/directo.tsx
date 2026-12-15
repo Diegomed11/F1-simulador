@@ -29,8 +29,8 @@ type Carrera = {
   >;
 };
 
-const clave = "pitwall.monza.seco.v1";
-const demostracion = 14;
+const clave = "pitwall.monza.seco.v2";
+const demostracion = 1552;
 type Progreso = {
   semilla: number;
   ms: number;
@@ -137,7 +137,7 @@ function Modelos({
                 ? "En meta"
                 : "Operativo"}
         </p>
-        <p>Riesgo de avería por vuelta · {riesgo} %</p>
+        <p>Riesgo por vuelta · {riesgo}&nbsp;%</p>
         <div className="transicion">
           Operativo <span>→</span> Retirado
         </div>
@@ -226,7 +226,7 @@ export default function Directo() {
     [carrera],
   );
 
-  async function iniciar() {
+  async function iniciar(repetir = false) {
     if (enviando.current) return;
     enviando.current = true;
     setOcupado(true);
@@ -234,7 +234,7 @@ export default function Directo() {
     try {
       const nueva = await pedir<Carrera>(
         "iniciar-monza",
-        carrera ? {} : { semilla: demostracion },
+        carrera && !repetir ? {} : { semilla: demostracion },
       );
       setGuardado(null);
       setCarrera(nueva);
@@ -255,17 +255,20 @@ export default function Directo() {
             <i />
             <b>PitWall</b>
           </div>
-          <h1>
-            <i className="bandera-italia" aria-label="Italia" /> Monza{" "}
-            <span>2024</span>
-          </h1>
           <div className="sesion">
-            Simulación de carrera{" "}
+            Demostración · Riesgo elevado{" "}
             <span>Semilla {carrera?.semilla ?? demostracion}</span>
           </div>
         </div>
       </header>
       <main className="monza gran-premio">
+        <div className="cab-gp">
+          <p className="circuito">AUTODROMO NAZIONALE MONZA</p>
+          <h1>
+            Gran Premio de Italia <span>2024</span>
+            <i className="bandera-italia" aria-label="Italia" />
+          </h1>
+        </div>
         {fallo && (
           <p role="alert">
             {fallo}{" "}
@@ -285,12 +288,13 @@ export default function Directo() {
             impactos={impactos}
             pilotoInicial={
               parrilla.find((p) => p.piloto === guardado?.piloto)?.piloto ??
-              "LEC"
+              "PER"
             }
             directo={{
               semilla: carrera?.semilla ?? null,
               iniciar,
               iniciando: ocupado,
+              avisos: carrera?.avisos,
               restaurar: guardado,
               guardar: (ms, piloto, velocidad) => {
                 if (!carrera) return;

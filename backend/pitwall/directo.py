@@ -10,10 +10,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
 from .api_monza import Entrada
-from .competicion import Plan, base, correr, rivales
+from .competicion import Plan, ajustar_fiabilidad, base, correr, rivales
 from .parrilla import cargar
 
-TASA_INCIDENTES = 0.08
+# Escenario didáctico de la carrera automática. Las órdenes manuales conservan el ajuste original.
+TASA_INCIDENTES = 0.20
+FACTOR_AVERIAS = 4
 
 router = APIRouter(prefix="/api")
 Goma = Literal["HARD", "MEDIUM", "SOFT", "INTERMEDIATE", "SEGUIR"]
@@ -75,21 +77,25 @@ def coches():
             tandas=tandas,
             paradas=[int(f["vuelta"]) for f in filas if f["entrada_pits"] == "1"],
         )
-        parrilla.append(dict(coche, historico=historico))
+        parrilla.append(dict(ajustar_fiabilidad(coche, FACTOR_AVERIAS), historico=historico))
     return sorted(parrilla, key=lambda x: x["cajon"])
 
 
 @lru_cache(maxsize=5)
 def simular(p, ambito, semilla, ordenes):
-    return correr(
+    demo = ambito == "automatico"
+    tasa = TASA_INCIDENTES if demo else 0.08
+    carrera = correr(
         p,
         ambito,
         Plan(((15, "HARD"),), False),
         semilla,
         "seco",
-        TASA_INCIDENTES,
+        tasa,
         ordenes_directo=ordenes,
+        factor_averias=FACTOR_AVERIAS if demo else 1,
     )
+    return dict(carrera, tasa_incidentes=tasa)
 
 
 def publicar(c, semilla, ordenes):
@@ -211,7 +217,7 @@ def publicar(c, semilla, ordenes):
             )
     return dict(
         semilla=semilla,
-        tasa_incidentes=TASA_INCIDENTES,
+        tasa_incidentes=c["tasa_incidentes"],
         inscritos=c["inscritos"],
         cruces=c["cruces"],
         ambiente=c["ambiente"],

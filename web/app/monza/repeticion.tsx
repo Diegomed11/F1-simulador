@@ -93,7 +93,8 @@ export default function Repeticion({
   directo?: {
     semilla: number | null;
     iniciando: boolean;
-    iniciar: () => void;
+    avisos?: { tipo: string; reloj_ms: number; piloto?: string }[];
+    iniciar: (repetir?: boolean) => void;
     restaurar: { ms: number; velocidad: number } | null;
     guardar: (ms: number, piloto: string, velocidad: number) => void;
     panel: (
@@ -171,7 +172,7 @@ export default function Repeticion({
   );
   const [camara, setCamara] = useState("mapa"),
     [vel, setVel] = useState(
-      directo?.restaurar?.velocidad ?? (directo ? 16 : 1),
+      directo?.restaurar?.velocidad ?? (directo ? 64 : 1),
     );
   const [marcha, setMarcha] = useState(false),
     [ms, setMs] = useState(0);
@@ -217,7 +218,7 @@ export default function Repeticion({
     impactos,
   };
   const firma = inscritos.map((f) => f.piloto).join("-");
-  const sesion = directo ? (directo.semilla ?? -1) : cruces;
+  const sesion = cruces;
   const guardar = useRef(directo?.guardar);
   guardar.current = directo?.guardar;
   const proyeccion = useRef(new Map<string, PosicionEnPista>());
@@ -518,7 +519,6 @@ export default function Repeticion({
         salidaSucia = true;
       }
       const recuadro =
-        !directo &&
         pistaLista &&
         mapa &&
         aerea.zoom < 1.12 &&
@@ -1190,6 +1190,15 @@ export default function Repeticion({
     return (diferencia >= 0 ? "+" : "−") + Math.abs(diferencia).toFixed(1);
   }
   const superficie = ambiente?.[vueltaLider(ms) - 1]?.superficie ?? "seca";
+  // Mantener el suceso a la vista unos segundos incluso a velocidad de exposición.
+  const aviso =
+    ms < fin &&
+    directo?.avisos?.findLast(
+      (a) =>
+        (a.tipo === "choque" || a.tipo === "averia") &&
+        a.reloj_ms <= ms &&
+        ms - a.reloj_ms < 4000 * vel,
+    );
   const neutralizada =
     ms > 0 && ms < fin && !!ambiente?.[vueltaLider(ms) - 1]?.graves;
   return (
@@ -1197,54 +1206,33 @@ export default function Repeticion({
       className={"repeticion puesto-mando" + (directo ? " transmision" : "")}
       aria-label="Control de carrera en directo"
     >
-      {directo ? (
-        <div className="estado-simulador">
-          <div className="numero-vuelta">
-            Vuelta <strong>{String(vueltaLider(ms)).padStart(2, "0")}</strong> /
-            53
-          </div>
-          <div className="avance" aria-hidden="true">
-            <i
-              style={{
-                width:
-                  (ms === 0
-                    ? 0
-                    : ms >= fin
-                      ? 100
-                      : ((vueltaLider(ms) - 1) * 100) / 53) + "%",
-              }}
-            />
-          </div>
-          <span className={"estado-reloj" + (marcha ? " en-vivo" : "")}>
-            {ms >= fin
-              ? "Final"
+      <div className="directo-barra">
+        <div>
+          <span className={"testigo" + (marcha ? " encendido" : "")} />
+          {aviso ? (
+            <h2 className="aviso-pista" data-tipo={aviso.tipo}>
+              {aviso.tipo === "choque"
+                ? "Poisson · Choque de "
+                : "Markov · Avería de "}
+              {aviso.piloto}
+            </h2>
+          ) : (
+            <h2>Carrera en 3D</h2>
+          )}
+        </div>
+        <span>
+          {ms === 0
+            ? "PARRILLA DE SALIDA"
+            : ms >= fin
+              ? "BANDERA A CUADROS"
               : marcha
-                ? "En carrera"
-                : ms > 0
-                  ? "En pausa"
-                  : "Parrilla"}
-          </span>
-        </div>
-      ) : (
-        <div className="directo-barra">
-          <div>
-            <span className={"testigo" + (marcha ? " encendido" : "")} />
-            <h2>{directo ? "Monza" : "Carrera en 3D"}</h2>
-          </div>
-          <span>
-            {ms === 0
-              ? "PARRILLA DE SALIDA"
-              : ms >= fin
-                ? "BANDERA A CUADROS"
-                : marcha
-                  ? "EN CARRERA"
-                  : "EN PAUSA"}
-          </span>
-          <strong>
-            VUELTA {vueltaLider(ms)} <i>/ 53</i>
-          </strong>
-        </div>
-      )}
+                ? "EN CARRERA"
+                : "EN PAUSA"}
+        </span>
+        <strong className="numero-vuelta">
+          VUELTA {String(vueltaLider(ms)).padStart(2, "0")} <i>/ 53</i>
+        </strong>
+      </div>
       <div className="directo-grid">
         <div
           className="vista-monza cine"
@@ -1277,8 +1265,7 @@ export default function Repeticion({
             aria-hidden="true"
             className={
               "inset-salida" +
-              (!directo &&
-              tomas &&
+              (tomas &&
               !ligero &&
               camara === "mapa" &&
               escala < 1.12 &&
@@ -1345,27 +1332,23 @@ export default function Repeticion({
                   >
                     −
                   </button>
-                  {!directo && (
-                    <>
-                      <button
-                        type="button"
-                        aria-label="Girar mapa"
-                        title="Girar 15°"
-                        onClick={() => mando.current?.girar(1)}
-                      >
-                        ↻
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Cambiar inclinación"
-                        title="Alternar vista cenital y oblicua"
-                        className="inclinacion"
-                        onClick={() => mando.current?.inclinar()}
-                      >
-                        3D
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    aria-label="Girar mapa"
+                    title="Girar 15°"
+                    onClick={() => mando.current?.girar(1)}
+                  >
+                    ↻
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Cambiar inclinación"
+                    title="Alternar vista cenital y oblicua"
+                    className="inclinacion"
+                    onClick={() => mando.current?.inclinar()}
+                  >
+                    3D
+                  </button>
                   <button
                     type="button"
                     aria-label="Ver circuito completo"
@@ -1515,6 +1498,24 @@ export default function Repeticion({
         </button>
         {directo ? (
           <>
+            {!marcha && directo.semilla !== null && (
+              <button
+                type="button"
+                className="repetir-demo"
+                aria-label="Repetir demo"
+                title="Repetir demo desde la salida"
+                disabled={directo.iniciando}
+                onClick={() => {
+                  setVel(64);
+                  setCamara("mapa");
+                  setPiloto("PER");
+                  mando.current?.enfocar("Todo Monza");
+                  directo.iniciar(true);
+                }}
+              >
+                ↺ <span>Repetir demo</span>
+              </button>
+            )}
             <div
               className="velocidad"
               role="group"
@@ -1531,6 +1532,9 @@ export default function Repeticion({
                 </button>
               ))}
             </div>
+            <span className="camara-actual">
+              {camara === "mapa" ? "Circuito completo" : "Cámara de pista"}
+            </span>
             {!ligero && (
               <button
                 type="button"

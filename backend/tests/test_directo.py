@@ -26,17 +26,30 @@ class DirectoTest(unittest.TestCase):
             c = iniciar(Inicio(semilla=semilla))
             self.assertEqual(c["seleccion"], [])
             self.assertEqual(c["ordenes"], [])
-            self.assertEqual(c["tasa_incidentes"], 0.08)
+            self.assertEqual(c["tasa_incidentes"], 0.20)
             self.assertEqual(len(c["ambiente"]), 53)
             self.assertEqual({v["superficie"] for v in c["ambiente"]}, {"seca"})
             self.assertFalse(any(a["tipo"] == "clima" for a in c["avisos"]))
             self.assertTrue(any(x["contexto"] == "entrada_pits" for x in c["cruces"]))
             self.assertFalse(any(x["compuesto"] == "INTERMEDIATE" for x in c["cruces"]))
-        demo = iniciar(Inicio(semilla=14))
-        self.assertEqual(demo["ambiente"][8]["graves"], 1)
-        self.assertEqual(demo["resultado"]["TSU"]["causa_retiro"], "accidente")
-        self.assertEqual(demo["resultado"]["HAM"]["causa_retiro"], "averia_mecanica")
-        self.assertEqual(demo, iniciar(Inicio(semilla=14)))
+        demo = iniciar(Inicio(semilla=1552))
+        self.assertEqual(demo["ambiente"][3]["graves"], 1)
+        self.assertEqual(demo["resultado"]["ALO"]["causa_retiro"], "accidente")
+        self.assertEqual(demo["resultado"]["PER"]["causa_retiro"], "averia_mecanica")
+        sucesos = [e for e in demo["avisos"] if e["tipo"] in ("choque", "averia")]
+        self.assertEqual([e["piloto"] for e in sucesos[:2]], ["ALO", "PER"])
+        self.assertTrue(3 < sucesos[0]["reloj_ms"] / 64000 < 5)
+        self.assertTrue(6 < sucesos[1]["reloj_ms"] / 64000 < 8)
+        self.assertEqual(demo, iniciar(Inicio(semilla=1552)))
+
+    def test_riesgo_elevado_solo_en_carrera_automatica(self):
+        manual = iniciar(Inicio(**self.base))
+        demo = iniciar(Inicio(semilla=42))
+        self.assertEqual(manual["tasa_incidentes"], 0.08)
+        original = {d["piloto"]: d["riesgo"] for d in manual["inscritos"]}
+        esperado = {p: 4 * riesgo for p, riesgo in original.items()}
+        for tabla in (coches(), demo["inscritos"]):
+            self.assertEqual({d["piloto"]: d["riesgo"] for d in tabla}, esperado)
 
     def test_radios_consecutivas_conservan_el_pasado_y_cambian_la_carrera(self):
         carrera = iniciar(Inicio(**self.base))
