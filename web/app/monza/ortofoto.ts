@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import registro from "../../public/models/parque/registro.json";
 import parcelas from "../../public/models/parque/detalle.json";
 
@@ -27,6 +28,40 @@ function parcela(u0: number, v0: number, u1: number, v1: number) {
   return geo;
 }
 
+export function ortofotoInicial() {
+  const material = new T.MeshBasicMaterial({
+    side: T.DoubleSide,
+    toneMapped: false,
+  });
+  const mesh = new T.Mesh(parcela(0, 0, 1, 1), material);
+  mesh.layers.set(4);
+  let cerrado = false;
+  const lista = new T.TextureLoader()
+    .loadAsync("/models/parque/parque-inicial.webp")
+    .then((textura) => {
+      if (cerrado) {
+        textura.dispose();
+        return;
+      }
+      textura.flipY = false;
+      textura.colorSpace = T.SRGBColorSpace;
+      material.map = textura;
+      material.needsUpdate = true;
+    });
+  return {
+    mesh,
+    lista,
+    dispose() {
+      if (cerrado) return;
+      cerrado = true;
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      material.map?.dispose();
+      material.dispose();
+    },
+  };
+}
+
 export function prepararOrtofoto(
   raiz: T.Object3D,
   render: T.WebGLRenderer,
@@ -45,6 +80,8 @@ export function prepararOrtofoto(
   let activas = new Set<string>(),
     cerrado = false;
   const anisotropia = Math.min(12, render.capabilities.getMaxAnisotropy());
+  const frustum = new T.Frustum(),
+    matriz = new T.Matrix4();
   const ultimoCentro = new T.Vector3(Infinity, 0, Infinity);
   const granos = detalleEnPista
     ? new T.TextureLoader().load("/models/parque/suelo-detalle.png", () => {
@@ -59,6 +96,12 @@ export function prepararOrtofoto(
     arido: T.IUniform<T.Texture | undefined> = { value: granos },
     superficiesListas = { value: 0 };
   let base: T.Texture | undefined;
+  const oclusores: T.BufferGeometry[] = [];
+  const zBuffer = new T.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: true,
+    side: T.DoubleSide,
+  });
   const suelo = new T.Group();
   suelo.name = "Suelo fotográfico a pie de pista";
   suelo.scale.y = 0.001;
@@ -68,6 +111,13 @@ export function prepararOrtofoto(
     if (!(o instanceof T.Mesh)) return;
     o.layers.set(4);
     if (o.userData.monumento) o.layers.enable(0);
+    if (o.userData.oculta_coches || o.userData.centro_cubierta) {
+      const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      for (const atributo of Object.keys(geo.attributes))
+        if (atributo !== "position") geo.deleteAttribute(atributo);
+      geo.clearGroups();
+      oclusores.push(geo);
+    }
     const original = o.material;
     const map: T.Texture | undefined = original.map ?? original.emissiveMap;
     if (!map) return;
@@ -157,6 +207,14 @@ export function prepararOrtofoto(
     grupos.set(clave, grupo);
   });
   raiz.add(suelo);
+  if (oclusores.length) {
+    const geo = mergeGeometries(oclusores)!;
+    oclusores.forEach((g) => g.dispose());
+    const techo = new T.Mesh(geo, zBuffer);
+    techo.layers.set(6);
+    techo.renderOrder = -1;
+    raiz.add(techo);
+  }
   originales.forEach((m) => m.dispose());
   function colocar(clave: string, textura: T.Texture | undefined) {
     if (textura)
@@ -219,6 +277,18 @@ export function prepararOrtofoto(
       if (cesped.value !== granos && arido.value !== granos)
         superficiesListas.value = 1;
     },
+    actualizar(cam: T.OrthographicCamera) {
+      ultimoCentro.set(Infinity, 0, Infinity);
+      const nuevas = new Set<string>();
+      if (cam.zoom > 2.6) {
+        frustum.setFromProjectionMatrix(
+          matriz.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+        );
+        for (const [clave, p] of grupos)
+          if (frustum.intersectsBox(p.caja)) nuevas.add(clave);
+      }
+      cambiarParcelas(nuevas);
+    },
     actualizarPista(pos: T.Vector3) {
       if (!detalleEnPista || ultimoCentro.distanceToSquared(pos) < 44 ** 2)
         return;
@@ -233,6 +303,7 @@ export function prepararOrtofoto(
     },
     dispose() {
       cerrado = true;
+      zBuffer.dispose();
       granos?.dispose();
       texturas.forEach((t) => t.dispose());
       base?.dispose();

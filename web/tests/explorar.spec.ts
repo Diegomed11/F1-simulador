@@ -1,33 +1,25 @@
 import { expect, test } from "@playwright/test";
 
-test("la vista aérea usa la maqueta de Blender y conserva el encuadre al cargar", async ({
+test("el circuito completo usa el parque original de Monza y su ortofoto", async ({
   page,
 }) => {
   const recursos: string[] = [];
   page.on("request", (r) => recursos.push(new URL(r.url()).pathname));
-  const glb = page.waitForResponse("**/models/maqueta_monza.glb");
+  const glb = page.waitForResponse("**/models/parque_monza.glb");
   await page.goto("/archivo/monza");
-  const modelo = await glb;
-  expect(modelo.ok()).toBeTruthy();
-  const bytes = await modelo.body();
-  const datos = JSON.parse(
-    bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)),
-  );
-  const piezas = datos.nodes.filter(
-    (n: { extras?: { solo_panorama?: boolean } }) => n.extras?.solo_panorama,
-  );
-  expect(piezas).toHaveLength(6);
+  expect((await glb).ok()).toBeTruthy();
+  await expect(page.locator(".atlas-monza .credito-mapa")).toContainText("AGEA");
   await expect(page.locator(".atlas-monza .cartografia")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Todo Monza" }),
   ).toHaveAttribute("aria-pressed", "true");
-  expect(recursos.some((r) => r.startsWith("/models/parque"))).toBe(false);
+  expect(recursos.some((r) => r.startsWith("/models/maqueta"))).toBe(false);
 });
 
 test("una descarga lenta de los modelos permite dar la salida y acercar el mapa", async ({
   page,
 }) => {
-  const planta = page.waitForResponse("**/models/maqueta.webp");
+  const planta = page.waitForResponse("**/models/parque/parque-inicial.webp");
   let liberar!: () => void;
   const permiso = new Promise<void>((ok) => {
     liberar = ok;
@@ -53,7 +45,7 @@ test("una descarga lenta de los modelos permite dar la salida y acercar el mapa"
     });
     await expect(zoom).toHaveText("1.6×");
     await expect(page.locator(".torre li")).toHaveCount(20);
-    await expect(page.locator(".cine .credito-mapa")).toHaveCount(0);
+    await expect(page.locator(".cine .credito-mapa")).toBeVisible();
   } finally {
     liberar();
   }

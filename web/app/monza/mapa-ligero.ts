@@ -1,4 +1,4 @@
-import { cargarPlanta, mesa } from "./maqueta";
+import parcelas from "../../public/models/parque/detalle.json";
 import { OrthographicCamera, Vector3 } from "three";
 import { explorarMonza, type Destino, type MandoMapa } from "./explorar-monza";
 import {
@@ -27,13 +27,35 @@ export async function mapaLigero(
   indicar: (zoom: number, lugar: Destino | "") => void,
   elegir?: (piloto: string) => void,
 ) {
-  const [rutas, img] = await Promise.all([cargarRutas(signal), cargarPlanta()]);
-  const ancho = img.naturalWidth, alto = img.naturalHeight;
-  const esquinas = [
-    new Vector3(-ancho / 2, 0, -alto / 2),
-    new Vector3(ancho / 2, 0, -alto / 2),
-    new Vector3(-ancho / 2, 0, alto / 2),
-  ];
+  const rutas = await cargarRutas(signal);
+  let img = new Image();
+  img.src = "/models/parque/parque-inicial.webp";
+  const registro = fetch("/models/parque/registro.json", { signal }).then(
+    (r) => {
+      if (!r.ok) throw Error("No se pudo leer el registro de la ortofoto.");
+      return r.json() as Promise<{
+        afin: number[][];
+        ancho: number;
+        alto: number;
+      }>;
+    },
+  );
+  const [
+    ,
+    {
+      afin: [[a, b, c], [d, e, f]],
+      ancho,
+      alto,
+    },
+  ] = await Promise.all([img.decode(), registro]);
+  const det = a * e - b * d;
+  const mundo = (u: number, v: number) =>
+    new Vector3(
+      ((u - c) * e - (v - f) * b) / det,
+      0,
+      ((v - f) * a - (u - c) * d) / det,
+    );
+  const esquinas = [mundo(0, 0), mundo(ancho, 0), mundo(0, alto)];
   const cam = new OrthographicCamera();
   signal.throwIfAborted();
   const lienzo = document.createElement("canvas");
@@ -43,6 +65,8 @@ export async function mapaLigero(
     v = new Vector3();
   const fondo = document.createElement("canvas"),
     papel = fondo.getContext("2d")!;
+  const piezas = new Map<string, HTMLImageElement>(),
+    cargando = new Set<string>();
   let sucio = true,
     aguaPrevia = -1;
   let seleccionado: Vector3 | undefined;
@@ -79,7 +103,7 @@ export async function mapaLigero(
       aguaPrevia = agua;
       const [o, x, y] = esquinas.map(xy);
       papel.setTransform(dpr, 0, 0, dpr, 0, 0);
-      papel.fillStyle = mesa;
+      papel.fillStyle = "#354a38";
       papel.fillRect(0, 0, w, h);
       papel.save();
       papel.transform(
@@ -91,6 +115,49 @@ export async function mapaLigero(
         o[1],
       );
       papel.drawImage(img, 0, 0, ancho, alto);
+      const vistas = new Set<string>();
+      if (cam.zoom > 2.6) {
+        for (const [col, fila] of parcelas) {
+          const izq = col * 512,
+            arriba = fila * 512;
+          const esquinasPantalla = [
+            [0, 0],
+            [512, 0],
+            [0, 512],
+            [512, 512],
+          ].map(([px, py]) => xy(mundo(izq + px, arriba + py)));
+          if (
+            esquinasPantalla.every((p) => p[0] < 0) ||
+            esquinasPantalla.every((p) => p[1] < 0) ||
+            esquinasPantalla.every((p) => p[0] > w) ||
+            esquinasPantalla.every((p) => p[1] > h)
+          )
+            continue;
+          const clave = col + "-" + fila;
+          vistas.add(clave);
+          const im = piezas.get(clave);
+          if (im) papel.drawImage(im, izq, arriba, 512, 512);
+          else if (!cargando.has(clave)) {
+            const detalle = new Image();
+            cargando.add(clave);
+            detalle.src = "/models/parque/detalle-" + clave + ".webp";
+            detalle
+              .decode()
+              .then(() => {
+                if (signal.aborted) return;
+                cargando.delete(clave);
+                piezas.set(clave, detalle);
+                sucio = true;
+                pintar();
+              })
+              .catch(() => {
+                /* Se conserva el mosaico base. */
+              });
+          }
+        }
+      }
+      for (const clave of piezas.keys())
+        if (piezas.size > 8 && !vistas.has(clave)) piezas.delete(clave);
       papel.restore();
       if (agua) {
         papel.fillStyle = `rgba(39,60,77,${agua * 0.25})`;
@@ -177,5 +244,18 @@ export async function mapaLigero(
     { once: true },
   );
   pintar();
+  const completa = new Image();
+  completa.src = "/models/parque/parque.webp";
+  completa
+    .decode()
+    .then(() => {
+      if (signal.aborted) return;
+      img = completa;
+      sucio = true;
+      pintar();
+    })
+    .catch(() => {
+      /* La base del circuito y los acercamientos siguen disponibles. */
+    });
   return pintar;
 }

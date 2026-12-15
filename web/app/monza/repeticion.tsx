@@ -17,8 +17,7 @@ import { calidadMonza } from "./calidad-monza";
 import { estelasMonza } from "./estelas";
 import { flotaMonza } from "./flota-monza";
 import { rotulosMonza } from "./rotulos-coche";
-import { prepararOrtofoto } from "./ortofoto";
-import { cargarMaqueta, capaMaqueta, maquetaInicial, mesa } from "./maqueta";
+import { ortofotoInicial, prepararOrtofoto } from "./ortofoto";
 import {
   destinos,
   explorarMonza,
@@ -29,6 +28,7 @@ import { mapaLigero } from "./mapa-ligero";
 import {
   ambienteParque,
   cargadorMonza,
+  capasParque,
   cochesDeMaqueta,
   lluviaDePista,
 } from "./escena-monza";
@@ -180,7 +180,7 @@ export default function Repeticion({
   const cargando =
     estado || (preparandoTV ? "Preparando cámara de pista…" : "");
   useEffect(() => {
-    // Con una descarga lenta se puede empezar en la maqueta sin esperar todo el circuito.
+    // Con una descarga lenta se puede empezar en el mapa sin esperar todo el circuito.
     if (!preparandoTV || estado) return;
     const espera = window.setTimeout(() => setCamara("mapa"), 6000);
     return () => window.clearTimeout(espera);
@@ -351,7 +351,7 @@ export default function Repeticion({
     render.shadowMap.enabled = !calidad.software;
     render.shadowMap.type = T.PCFShadowMap;
     const scene = new T.Scene(),
-      estudio = new T.Color(mesa);
+      estudio = new T.Color("#263d41");
     const estelas = estelasMonza(inscritos.length);
     const pilotosLluvia = lucesLluvia(inscritos.length);
     scene.add(estelas.mesh, pilotosLluvia.mesh);
@@ -750,7 +750,8 @@ export default function Repeticion({
         sol.castShadow = false;
         if (mapaSucio) {
           scene.background = estudio;
-          aerea.layers.set(capaMaqueta);
+          aerea.layers.set(4);
+          ortofoto?.actualizar(aerea);
           if (aerea.zoom >= 7) aerea.layers.enable(5);
           if (aerea.zoom >= 15) aerea.layers.enable(8);
           render.setRenderTarget(fondoMapa);
@@ -784,6 +785,7 @@ export default function Repeticion({
           salidaSucia = false;
         }
         aerea.layers.set(3);
+        aerea.layers.enable(6);
         if (detalleAereo) aerea.layers.enable(1);
         scene.background = fondoMapa.texture;
       } else {
@@ -905,31 +907,14 @@ export default function Repeticion({
     ro.observe(div);
     resize();
     const loader = cargadorMonza();
-    let planta: T.Mesh | undefined,
-      maquetaLista = false;
-    const modelo = cargarMaqueta().then((maqueta) => {
-      if (cerrado) return liberar(maqueta);
-      maquetaLista = true;
-      if (planta) {
-        planta.removeFromParent();
-        liberar(planta);
-        planta = undefined;
-      }
-      objetos.push(maqueta);
-      scene.add(maqueta);
-      redibujarMapa();
-    });
-    const anticipo = maquetaInicial().then((plano) => {
-      if (cerrado || maquetaLista) return liberar(plano);
-      planta = plano;
-      scene.add(plano);
-    });
-    // El fondo fotográfico solo se utiliza en las cámaras a pie de pista.
+    const inicial = ortofotoInicial();
+    scene.add(inicial.mesh);
     const fondo = loader.loadAsync("/models/parque_monza.glb");
     const cocheBase = loader.loadAsync("/models/monoplaza.glb");
+    // El circuito, los mandos y los veinte monoplazas funcionan antes de descargar los GLB.
     Promise.all([
       cargarRutas(cancelacion.signal),
-      Promise.any([modelo, anticipo]),
+      inicial.lista.catch(() => fondo),
     ])
       .then(([guias]) => {
         if (cerrado) return;
@@ -989,6 +974,7 @@ export default function Repeticion({
           redibujarMapa,
           !calidad.software,
         );
+        inicial.dispose();
         scene.add(parque.scene);
         flota = flotaMonza(coche.scene, inscritos, paleta, calidad.software);
         scene.add(flota.grupo);
@@ -1004,9 +990,8 @@ export default function Repeticion({
             }
             objetos.push(pista.scene);
             scene.add(pista.scene);
+            capasParque(pista.scene);
             pista.scene.traverse((o) => {
-              // El GLB de alta calidad contiene también la maqueta que ya cargamos aparte.
-              if (o.userData.solo_panorama) o.visible = false;
               if (o.userData.senal_luminosa)
                 senales.push({ o, tipo: o.userData.senal_luminosa });
               if (o.userData.gesto_box && o.userData.gesto_box !== "rodillas") {
@@ -1082,7 +1067,7 @@ export default function Repeticion({
       });
     return () => {
       cerrado = true;
-      if (planta) liberar(planta);
+      inicial.dispose();
       dibujar.current = () => {};
       cancelacion.abort();
       render.domElement.removeEventListener("webglcontextlost", perdida);
@@ -1287,14 +1272,14 @@ export default function Repeticion({
             aria-label="Circuito y monoplazas en movimiento"
           />
           {cargando && <span role="status">{cargando}</span>}
-          {camara !== "mapa" && (
-            <a
-              className="credito-mapa"
-              href="https://geoportale.agea.gov.it/legal-notes"
-            >
-              Ortofoto © AGEA 2024 · CC BY 4.0
-            </a>
-          )}
+          <a
+            className="credito-mapa"
+            href="https://geoportale.agea.gov.it/legal-notes"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Ortofoto © AGEA 2024 · CC BY 4.0
+          </a>
           <div
             ref={inset}
             aria-hidden="true"

@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
-import { cargarMaqueta, capaMaqueta, mesa } from "./maqueta";
+import { cargadorMonza } from "./escena-monza";
 import {
   explorarMonza,
   destinos,
   type Destino,
   type MandoMapa,
 } from "./explorar-monza";
+import { prepararOrtofoto } from "./ortofoto";
 import { cargarRutas } from "./trayectorias";
 import { mapaLigero } from "./mapa-ligero";
 
@@ -27,7 +28,8 @@ export default function Circuito() {
     };
     let renderer: T.WebGLRenderer | undefined,
       camara: ReturnType<typeof explorarMonza> | undefined;
-    let parque: T.Object3D | undefined;
+    let foto: ReturnType<typeof prepararOrtofoto> | undefined,
+      parque: T.Object3D | undefined;
     let frame = 0,
       observador: ResizeObserver | undefined;
     let sinWebGL = false;
@@ -79,31 +81,36 @@ export default function Circuito() {
         { signal: abortar.signal },
       );
       const escena = new T.Scene();
-      escena.background = new T.Color(mesa);
+      escena.background = new T.Color("#354a38");
       const cam = new T.OrthographicCamera();
-      cam.layers.set(capaMaqueta);
+      cam.layers.set(4);
       const luz = new T.HemisphereLight(0xf0f5ff, 0x726950, 1.5);
-      luz.layers.enable(capaMaqueta);
+      luz.layers.enable(4);
       escena.add(luz);
       const sol = new T.DirectionalLight(0xffe5bf, 2.2);
       sol.position.set(-300, 800, 400);
-      sol.layers.enable(capaMaqueta);
+      sol.layers.enable(4);
       escena.add(sol);
       function dibujar() {
         if (abortar.signal.aborted || sinWebGL || frame) return;
         frame = requestAnimationFrame(() => {
           frame = 0;
+          foto?.actualizar(cam);
           motor.render(escena, cam);
         });
       }
-      Promise.all([cargarRutas(abortar.signal), cargarMaqueta()])
-        .then(([rutas, maqueta]) => {
+      Promise.all([
+        cargarRutas(abortar.signal),
+        cargadorMonza().loadAsync("/models/parque_monza.glb"),
+      ])
+        .then(([rutas, glb]) => {
           if (abortar.signal.aborted || sinWebGL) {
-            liberar(maqueta);
+            liberar(glb.scene);
             return;
           }
-          parque = maqueta;
+          parque = glb.scene;
           escena.add(parque);
+          foto = prepararOrtofoto(parque, motor, dibujar, false);
           camara = explorarMonza(cam, panel, rutas, dibujar, indicar);
           mando.current = camara;
           const resize = () => {
@@ -122,10 +129,7 @@ export default function Circuito() {
       root.traverse((o) => {
         if (!(o instanceof T.Mesh)) return;
         o.geometry.dispose();
-        for (const m of [o.material].flat()) {
-          m.map?.dispose();
-          m.dispose();
-        }
+        for (const m of [o.material].flat()) m.dispose();
       });
     }
     return () => {
@@ -133,6 +137,7 @@ export default function Circuito() {
       observador?.disconnect();
       cancelAnimationFrame(frame);
       camara?.dispose();
+      foto?.dispose();
       if (parque) liberar(parque);
       renderer?.dispose();
       renderer?.domElement.remove();
@@ -153,6 +158,14 @@ export default function Circuito() {
           onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
         />
         {estado && <span role="status">{estado}</span>}
+        <a
+          className="credito-mapa"
+          href="https://geoportale.agea.gov.it/legal-notes"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Ortofoto © AGEA 2024 · CC BY 4.0
+        </a>
       </div>
       <div className="lugares-monza">
         {destinos

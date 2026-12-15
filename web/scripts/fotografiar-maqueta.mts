@@ -1,4 +1,4 @@
-/** Guarda las dos vistas de la maqueta que se ven mientras se inicializa el visor interactivo. */
+/** Guarda las dos vistas fotográficas que se ven mientras se inicializa el visor interactivo. */
 import { chromium } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 
@@ -32,7 +32,7 @@ try {
     );
     await pagina.addStyleTag({
       content:
-        ".atlas-monza .cartografia{visibility:hidden}",
+        ".atlas-monza .cartografia,.atlas-monza .credito-mapa{visibility:hidden}",
     });
     await pagina.waitForFunction(
       ([w, h]) => {
