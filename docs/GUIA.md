@@ -4,6 +4,53 @@
 
 ![Tabla de Poisson, matriz de transición y sorteos de Pérez](../assets/vistas/calculos.png)
 
+## Recorrido de Python para exponer
+
+En Windows abre [Exponer.cmd](../Exponer.cmd) con doble clic o ejecuta el siguiente comando desde la raíz del clon. La primera vez, [prepara el entorno de Python](../README.md#arrancar-el-simulador) con los dos primeros comandos. La exposición de consola funciona sin levantar los servidores, sin Node.js y sin Blender.
+
+```powershell
+.\.venv\Scripts\python.exe backend\pitwall\exposicion.py
+```
+
+**Enter** avanza una pantalla y **Q** seguido de Enter termina el recorrido. La exposición usa la semilla 949531. Hay dos pausas adicionales para separar las probabilidades de la matriz y los cruces de la clasificación. En la consola interactiva aparecen los 20 riesgos y se amplía la matriz de Pérez. Con `--todo` o al redirigir la salida se imprimen las 20 matrices sin pausas.
+
+### Qué enseñar en cada archivo
+
+| Paso | Archivo y código para señalar | Qué explicar al ver la salida |
+|---|---|---|
+| 1 | [procesos.py](../backend/pitwall/procesos.py) · `CongruencialLineal.random` | Cada entero se divide entre 2³². El cuarto uniforme vale 0.854805738. Todavía no se ha decidido si hay un incidente. |
+| 2 | [poisson.py](../backend/pitwall/poisson.py) · `INCIDENTES.sample(u)` | Compara U con F(k). En V1, V2 y V3 sale cero. En V4 sale uno y en V38 salen dos. La media teórica es 10.6 incidentes por carrera. Esta carrera tiene 7 en 6 vueltas. |
+| 3 | [sorteos.py](../backend/pitwall/sorteos.py) · `abrir_vuelta` y `Seleccion.indice` | En V4 el sorteo de gravedad supera 0.75. El de selección da el índice 1, el segundo código al ordenar los 20 activos. Es ALO. Los dos sucesos de V38 son leves. |
+| 4 | [fiabilidad.py](../backend/pitwall/fiabilidad.py) · `estimar_inscripciones` y `mostrar_matrices` | Primero enseña los fallos y las vueltas en riesgo. PER tuvo 0 fallos en 818 vueltas y el ajuste con su equipo le asigna un riesgo base positivo. Señala la diferencia entre riesgo base, riesgo de la demo y fiabilidad por vuelta. Después lee cada fila de la matriz. |
+| 5 | [markov.py](../backend/pitwall/markov.py) · `registro["pasos"]` | La fila operativa de PER da el umbral 0.998286325. Compara U en V5 y V6. En V6 pasa a retirado, así que sólo completó 5 vueltas. Con ALO se ve cómo un choque interrumpe la cadena. |
+| 6 | [ritmo_seco.py](../backend/pitwall/ritmo_seco.py) · `predecir` y `residuos_para` | Suma estimación y variación para cada sector. En V2 Leclerc tarda 85.626 s y acumula 173.805 s desde la salida. |
+| 7 | [competicion.py](../backend/pitwall/competicion.py) · `disputar` | Lee los cruces en orden de reloj. NOR pasa primero por el sector 1 y LEC termina antes la primera vuelta. Al final se ordena por distancia y tiempo. NC indica que el coche quedó sin clasificación. |
+| 8 | [api.py](../backend/pitwall/api.py) · `avisos` | Muestra un cruce real en milisegundos y los dos primeros avisos. Divide 258.392 y 445.371 segundos entre 64 para situarlos en la web. Ejecutar este archivo imprime la muestra. Para servir peticiones se usa Uvicorn. |
+
+Las clases matemáticas `Poisson`, `Bernoulli` y `CadenaMarkov` viven en [procesos.py](../backend/pitwall/procesos.py). Los archivos de demostración utilizan esas mismas clases y los registros del motor. Cada archivo se puede ejecutar por separado. El recorrido completo comparte en memoria una carrera para consultar sus sorteos y tiempos.
+
+### Ejecutar sólo una parte
+
+En el editor selecciona el intérprete `.venv\Scripts\python.exe` del proyecto y pulsa **Ejecutar archivo de Python** en cualquiera de los ocho archivos. También puedes usar PowerShell desde la raíz.
+
+```powershell
+$python = ".\.venv\Scripts\python.exe"
+& $python backend\pitwall\procesos.py
+& $python backend\pitwall\poisson.py
+& $python backend\pitwall\sorteos.py
+& $python backend\pitwall\fiabilidad.py
+& $python backend\pitwall\fiabilidad.py --piloto PER
+& $python backend\pitwall\markov.py --piloto PER
+& $python backend\pitwall\markov.py --piloto ALO
+& $python backend\pitwall\ritmo_seco.py
+& $python backend\pitwall\competicion.py
+& $python backend\pitwall\api.py
+```
+
+En `fiabilidad.py` sin argumentos se imprime primero la tabla completa y luego las 20 matrices. En una matriz, la primera columna significa operativo y la segunda significa retirado por avería. La segunda fila siempre vale [0, 1]. En `markov.py` el piloto predeterminado es PER. Se admite cualquier código de la parrilla en ambos archivos.
+
+Para cerrar, abre la web con **Repetir demo** y, tras la avería, pulsa **Ver cálculos**. Busca la misma vuelta 4 del líder y el paso 6 de PER. Al elegir **Nueva carrera** cambia la semilla y los sorteos pueden ser distintos.
+
 ## Dónde está cada cosa
 
 ![Recorrido de la petición, los sorteos y la carrera](mapa.svg)

@@ -7,6 +7,11 @@ from functools import lru_cache
 from statistics import median
 from typing import NamedTuple
 
+if __name__ == "__main__" and not __package__:
+    from consola import paquete
+
+    __package__ = paquete()
+
 from .parrilla import (
     Paso,
     cargar_vueltas,
@@ -100,8 +105,12 @@ def base() -> BaseMonza:
 
 
 def correr(semilla: int):
+    return disputar(Sorteos(semilla, base().inscritos))
+
+
+def disputar(sorteos: Sorteos):
+    """Procesa los sectores y conserva los sorteos para poder explicarlos."""
     inscritos, modelo, perdidas, residuos, paradas, transito = base()
-    sorteos = Sorteos(semilla, inscritos)
     coef, margen, _ = calibrar()
     autos = {p: Auto(d["inicial"], d["edad"]) for p, d in inscritos.items()}
     caminos = {p: [] for p in autos}
@@ -209,3 +218,44 @@ def correr(semilla: int):
         | sorteos.informe()
         | {"impactos": sorteos.impactos, "causas": sorteos.causas}
     )
+
+
+def mostrar_cruces():
+    from .consola import ejemplo
+
+    carrera, _ = ejemplo()
+    print(f"7. Motor de eventos discretos | Semilla {carrera['semilla']}")
+    print("Primera vuelta. Cada cruce queda ordenado por el reloj acumulado.")
+    print("Reloj (s)     Piloto   Sector   Parcial (s)")
+    for c in carrera["cruces"]:
+        if c["vuelta"] == 1 and c["piloto"] in ("LEC", "NOR", "PER"):
+            print(
+                f"{c['reloj_ms']/1000:9.3f}     {c['piloto']}       S{c['sector']}      {c['parcial_ms']/1000:8.3f}"
+            )
+    print("El siguiente evento de cada coche se programa al terminar su sector.")
+
+
+def mostrar_clasificacion():
+    from .consola import ejemplo
+
+    carrera, _ = ejemplo()
+    print("Clasificación | Primero distancia recorrida, después tiempo")
+    print("Puesto  Piloto   Vueltas   Reloj (s)   Estado")
+    estados = {None: "Meta", "accidente": "Choque", "averia_mecanica": "Avería"}
+    for p, f in sorted(
+        carrera["resultado"].items(),
+        key=lambda par: (-par[1]["vueltas"], par[1]["pista_ms"]),
+    ):
+        print(
+            f"{f['puesto'] or 'NC':>5}   {p}      {f['vueltas']:5}    {f['pista_ms']/1000:9.3f}   {estados[f['causa_retiro']]}"
+        )
+    print("NC = sin clasificación. En un retiro se muestra el último cruce.")
+    print(
+        f"Salida para la web | {len(carrera['cruces'])} cruces para mover los coches en 3D."
+    )
+
+
+if __name__ == "__main__":
+    mostrar_cruces()
+    print()
+    mostrar_clasificacion()

@@ -9,6 +9,11 @@ from pathlib import Path
 
 import numpy as np
 
+if __name__ == "__main__" and not __package__:
+    from consola import paquete
+
+    __package__ = paquete()
+
 from .procesos import CongruencialLineal
 
 DATOS = Path(__file__).with_name("datos")
@@ -200,7 +205,7 @@ def ajustar():
     return Modelo(vueltas, {v.piloto: v.equipo for v in vueltas})
 
 
-if __name__ == "__main__":
+def consultar_ritmo():
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -237,3 +242,49 @@ if __name__ == "__main__":
             " / ".join(f"{s:.3f}" for s in sectores),
             f"· vuelta {sum(sectores):.3f} s",
         )
+
+
+def mostrar():
+    """Explica una vuelta libre de paradas con el sorteo que usó el motor."""
+    from .competicion import base
+    from .consola import ejemplo
+
+    carrera, sorteos = ejemplo()
+    piloto, vuelta = "LEC", 2
+    pasos = [
+        c for c in carrera["cruces"] if c["piloto"] == piloto and c["vuelta"] == vuelta
+    ]
+    primero = pasos[0]
+    goma, edad = primero["compuesto"], primero["edad"]
+    modelo = base().modelo
+    estimacion = modelo.predecir(piloto, goma, edad, vuelta)
+    residuos = base().residuos[piloto, goma]
+    u = sorteos.conduccion[piloto][vuelta - 1].residuo
+    indice = int(u * len(residuos))
+    print(f"6. Ritmo | {piloto} en la vuelta {vuelta} | Tiempos en segundos")
+    print(f"Neumático {goma}, edad {edad}. El modelo estima tres tiempos por vuelta.")
+    print(
+        "El residuo es la variación respecto al tiempo estimado en los datos históricos."
+    )
+    print(f"U = {u:.9f}. Se usa la muestra de índice {indice} entre {len(residuos)}.")
+    print()
+    print("Sector   Estimación   Variación   Ritmo libre   Parcial final    Reloj")
+    for paso, pred, variacion in zip(pasos, estimacion, residuos[indice], strict=True):
+        print(
+            f"  S{paso['sector']}    {pred:10.5f}  {variacion:+10.5f}   {pred+variacion:10.3f}"
+            f"    {paso['parcial_ms']/1000:10.3f}    {paso['reloj_ms']/1000:7.3f}"
+        )
+    total = sum(p["parcial_ms"] for p in pasos)
+    print(
+        f"Tiempo de vuelta = {total/1000:.3f} s. Reloj acumulado = {pasos[-1]['reloj_ms']/1000:.3f} s."
+    )
+    print("El motor ajusta el ritmo libre por tráfico, incidentes y paradas.")
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) == 1:
+        mostrar()
+    else:
+        consultar_ritmo()

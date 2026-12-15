@@ -6,6 +6,9 @@ from enum import IntEnum
 from math import exp, isfinite
 
 
+SEMILLA_DEMO = 949531
+
+
 @dataclass
 class CongruencialLineal:
     """Adaptación de Random.random y LinearCongruentialGenerator de la práctica."""
@@ -102,3 +105,22 @@ class CadenaMarkov:
     def avanzar(self, u: float) -> Estado:
         self.estado = Estado(self.filas[self.estado].sample(u))
         return self.estado
+
+
+def mostrar():
+    rng = CongruencialLineal(SEMILLA_DEMO)
+    print("1. Generador congruencial lineal | Práctica de clase")
+    print(f"Semilla X0 = {rng.semilla}")
+    print(f"X siguiente = ({rng.a} * X anterior + {rng.c}) mod {rng.m}")
+    print(f"U = X siguiente / {rng.m}")
+    print()
+    print(" Paso      X anterior     X siguiente       U")
+    for n in range(1, 5):
+        previo = rng.estado
+        u = rng.random()
+        print(f"{n:4}    {previo:12}    {rng.estado:12}      {u:.9f}")
+    print("Salida para poisson.py | Un uniforme en [0, 1) por vuelta del líder.")
+
+
+if __name__ == "__main__":
+    mostrar()

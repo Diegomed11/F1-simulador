@@ -2,6 +2,11 @@
 
 from dataclasses import asdict, dataclass
 
+if __name__ == "__main__" and not __package__:
+    from consola import paquete
+
+    __package__ = paquete()
+
 from .procesos import Bernoulli, CadenaMarkov, CongruencialLineal, Estado, Poisson
 
 VUELTAS = 53
@@ -14,6 +19,22 @@ class Conduccion:
     residuo: float
     duelos: tuple[float, float, float]
     servicio: float
+
+
+@dataclass(frozen=True)
+class Seleccion:
+    """Participantes elegibles en el momento de un impacto."""
+
+    u: float
+    candidatos: tuple[str, ...]
+
+    @property
+    def indice(self) -> int:
+        return int(self.u * len(self.candidatos))
+
+    @property
+    def piloto(self) -> str:
+        return self.candidatos[self.indice]
 
 
 class Sorteos:
@@ -34,6 +55,7 @@ class Sorteos:
         self.ambiente = []
         self.incidentes = []
         self.impactos = []
+        self.selecciones: dict[tuple[int, int], Seleccion] = {}
         for u in self.pista:
             cantidad = INCIDENTES.sample(u)
             self.incidentes.append(
@@ -58,11 +80,13 @@ class Sorteos:
         afectados = []
         gravedad = []
         candidatos = sorted(disponibles)
-        for u, objetivo in muestras:
+        for numero, (u, objetivo) in enumerate(muestras):
             grave = GRAVEDAD.sample(u)
             gravedad.append(dict(u=u, grave=bool(grave)))
             if grave and candidatos:
-                piloto = candidatos.pop(int(objetivo * len(candidatos)))
+                seleccion = Seleccion(objetivo, tuple(candidatos))
+                self.selecciones[vuelta, numero] = seleccion
+                piloto = candidatos.pop(seleccion.indice)
                 afectados.append(piloto)
                 self.impactos.append(dict(reloj_ms=ms, piloto=piloto))
         graves = sum(g["grave"] for g in gravedad)
@@ -109,3 +133,44 @@ class Sorteos:
                 for p, cadena in self.cadenas.items()
             },
         )
+
+
+def mostrar():
+    from .consola import ejemplo
+
+    carrera, sorteos = ejemplo()
+    print(f"3. Bernoulli y selección del piloto | Semilla {carrera['semilla']}")
+    print(
+        f"Probabilidad de gravedad = {GRAVEDAD.p:.0%}. Grave si U >= {1-GRAVEDAD.p:.2f}."
+    )
+    print("Cada incidente leve afecta el ritmo general. El grave sortea un coche.")
+    print()
+    print("Vuelta     U gravedad     Tipo       U piloto     Activos  Índice  Coche")
+    for fila in carrera["ambiente"]:
+        for numero, g in enumerate(fila["gravedad"]):
+            inicio = f"{fila['vuelta']:5}      {g['u']:.9f}"
+            if not g["grave"]:
+                print(f"{inicio}    Leve            -          -       -      -")
+                continue
+            seleccion = sorteos.selecciones.get((fila["vuelta"], numero))
+            if seleccion is None:
+                print(f"{inicio}    Grave sin coches disponibles")
+                continue
+            print(
+                f"{inicio}    Grave    {seleccion.u:.9f}    {len(seleccion.candidatos):3}"
+                f"     {seleccion.indice:3}     {seleccion.piloto}"
+            )
+    if sorteos.selecciones:
+        primera = next(iter(sorteos.selecciones.values()))
+        print()
+        print("Primer choque | Códigos en orden alfabético, desde el índice 0")
+        print(" ".join(primera.candidatos))
+        print(
+            f"int({primera.u:.9f} * {len(primera.candidatos)}) = "
+            f"{primera.indice}  ->  {primera.piloto}"
+        )
+    print("El coche elegido se excluye de los siguientes sorteos de esa vuelta.")
+
+
+if __name__ == "__main__":
+    mostrar()
